@@ -1,32 +1,59 @@
-\# Pre-Market Research
+# Pre-Market Research — Fri Apr 24, 2026
+Last updated: 2026-04-24 00:16 by research_routine.py
 
-Last updated: not yet run
+## Summary
+- BUY: 0
+- WATCH: 10
+- AVOID: 0
 
+## Watchlist Scores
 
+### NVDA — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-\## Instructions
+### AMD — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-This file is overwritten every morning at 8:00 AM by the
+### TSMC — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-pre-market research routine. It contains today's watchlist
+### MSFT — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-scores and should not be edited manually.
+### GOOGL — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
+### META — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
+### AVGO — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-\## Watchlist
+### AAPL — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-NVDA, AMD, TSMC, MSFT, GOOGL, META, AVGO, AAPL, AMZN, PLTR
+### AMZN — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
 
-
-
-\## Today's Scores
-
-Not yet populated â€” automation not set up yet.
-
-
-
-\## Macro Context
-
-Not yet populated.
-
+### PLTR — WATCH
+- Thesis: Could not retrieve data — manual review needed
+- Target: $0.0
+- Stop: $0.0
