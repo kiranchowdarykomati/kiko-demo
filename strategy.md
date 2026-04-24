@@ -26,7 +26,7 @@ Last updated: 2026-04-23
 
 \## Active Watchlist
 
-NVDA, AMD, TSMC, MSFT, GOOGL, META, AVGO, AAPL, AMZN, PLTR
+NVDA, AMD, TSM, MSFT, GOOGL, META, AVGO, AAPL, AMZN, PLTR
 
 
 
