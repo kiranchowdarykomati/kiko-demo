@@ -1,9 +1,9 @@
 # Pre-Market Research — Fri Apr 24, 2026
-Last updated: 2026-04-24 01:10 by research_routine.py
+Last updated: 2026-04-24 01:17 by research_routine.py
 
 ## Summary
 - BUY:   5 — MRVL, VRT, CRWD, AMZN, TSM
-- WATCH: 5 — MSFT, GOOGL, NVDA, BRK.B, ISRG
+- WATCH: 5 — MSFT, GOOGL, NVDA, BRKB, ISRG
 - AVOID: 4 — ASML, MPLX, CVX, SIVR
 
 ## Watchlist Scores
@@ -132,7 +132,7 @@ Last updated: 2026-04-24 01:10 by research_routine.py
 - SMA30:        $71.57
 - Thesis:       Weak momentum: -4.86% this week, price below key averages
 
-### BRK.B — WATCH
+### BRKB — WATCH
 - Price:        $0.0
 - 7d momentum:  0.0%
 - 30d momentum: 0.0%
