@@ -26,20 +26,33 @@ Last updated: 2026-04-23
 
 \## Active Watchlist
 
-* MSFT
-* ASML
-* MRVL
-* VRT
-* GOOGL
-* CRWD
-* MPLX
-* AMZN
-* CVX
-* NVDA
-* TSM
-* SIVR
-* BRK.B
-* ISRG
+\- MSFT
+
+\- ASML
+
+\- MRVL
+
+\- VRT
+
+\- GOOGL
+
+\- CRWD
+
+\- MPLX
+
+\- AMZN
+
+\- CVX
+
+\- NVDA
+
+\- TSM
+
+\- SIVR
+
+\- BRK.B
+
+\- ISRG
 
 
 
