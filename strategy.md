@@ -18,7 +18,7 @@ Last updated: 2026-04-24
 - NVDA
 - TSM
 - SIVR
-- BRK.B
+- BRK-B
 - ISRG
 
 ## Position Sizing This Week
