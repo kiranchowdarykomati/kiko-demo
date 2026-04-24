@@ -14,22 +14,28 @@ RESEARCH_FILE = "research.md"
 def get_watchlist():
     tickers = []
     in_watchlist = False
-    with open(STRATEGY_FILE, "r") as f:
+
+    with open(STRATEGY_FILE, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if line == "## Active Watchlist":
+
+            if "Active Watchlist" in line:
                 in_watchlist = True
                 continue
-            if in_watchlist and line.startswith("##"):
+
+            if in_watchlist and "##" in line:
                 break
+
             if in_watchlist and line.startswith("-"):
                 ticker = line.replace("-", "").strip()
                 if ticker:
                     tickers.append(ticker)
+
     if not tickers:
         print("Warning: watchlist not found in strategy.md — using fallback")
         tickers = ["NVDA", "AMD", "TSM", "MSFT", "GOOGL",
                    "META", "AVGO", "AAPL", "AMZN", "PLTR"]
+
     return tickers
 
 
