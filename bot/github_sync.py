@@ -1,0 +1,104 @@
+# bot/github_sync.py
+# Reads and writes .md files to GitHub
+
+import base64
+from datetime import datetime
+from github import Github
+from config.settings import GITHUB_TOKEN, GITHUB_REPO, GITHUB_BRANCH
+
+# File paths in GitHub repo
+MD_FILES = {
+    "holdings":    "data/1_holdings.md",
+    "allocations": "data/2_allocations.md",
+    "buy_limits":  "data/3_buy_limits.md",
+    "sell_rules":  "data/4_sell_rules.md",
+    "thesis":      "data/5_thesis.md",
+    "goal":        "data/6_goal_tracker.md",
+    "watchlist":   "data/7_watchlist.md",
+    "trade_log":   "data/8_trade_log.md",
+    "compliance":  "data/9_compliance.md",
+}
+
+def get_github_client():
+    """Returns authenticated GitHub client and repo."""
+    g = Github(GITHUB_TOKEN)
+    repo = g.get_repo(GITHUB_REPO)
+    return repo
+
+def read_file(file_key: str) -> str:
+    """Read a .md file from GitHub. Returns content as string."""
+    try:
+        repo = get_github_client()
+        path = MD_FILES.get(file_key)
+        if not path:
+            return f"Error: Unknown file key '{file_key}'"
+        content = repo.get_contents(path, ref=GITHUB_BRANCH)
+        return base64.b64decode(content.content).decode("utf-8")
+    except Exception as e:
+        return f"Error reading {file_key}: {str(e)}"
+
+def write_file(file_key: str, new_content: str, commit_message: str) -> bool:
+    """Write updated content back to GitHub. Returns True on success."""
+    try:
+        repo = get_github_client()
+        path = MD_FILES.get(file_key)
+        if not path:
+            return False
+        existing = repo.get_contents(path, ref=GITHUB_BRANCH)
+        repo.update_file(
+            path=path,
+            message=f"[{datetime.now().strftime('%b %d %Y')}] {commit_message}",
+            content=new_content,
+            sha=existing.sha,
+            branch=GITHUB_BRANCH
+        )
+        return True
+    except Exception as e:
+        print(f"GitHub write error: {e}")
+        return False
+
+def append_to_trade_log(entry: str) -> bool:
+    """Append a new row to 8_trade_log.md."""
+    try:
+        current = read_file("trade_log")
+        updated = current + f"\n{entry}"
+        return write_file(
+            "trade_log",
+            updated,
+            f"Trade logged: {entry[:50]}"
+        )
+    except Exception as e:
+        print(f"Trade log append error: {e}")
+        return False
+
+def update_compliance(ticker: str, action: str, trade_date: str, unlock_date: str) -> bool:
+    """Add a new restriction row to 9_compliance.md."""
+    try:
+        current = read_file("compliance")
+        new_row = f"| {ticker} | {action} | {trade_date} | {unlock_date} | ⏳ Active |\n"
+        # Insert before the "## Restriction History" section
+        updated = current.replace(
+            "## Restriction History\n",
+            f"## Restriction History\n{new_row}"
+        )
+        return write_file(
+            "compliance",
+            updated,
+            f"Compliance: {ticker} {action} locked until {unlock_date}"
+        )
+    except Exception as e:
+        print(f"Compliance update error: {e}")
+        return False
+
+def push_all_files(updated_files: dict) -> bool:
+    """Push multiple updated .md files to GitHub at once."""
+    success = True
+    for file_key, content in updated_files.items():
+        result = write_file(
+            file_key,
+            content,
+            f"Auto-update: {file_key}"
+        )
+        if not result:
+            success = False
+    return success

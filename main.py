@@ -1,0 +1,134 @@
+# main.py
+# KiKo — Entry Point
+# $1M by 2035 | Required CAGR: 14.9%
+
+import logging
+from telegram.ext import (
+    ApplicationBuilder,
+    CommandHandler,
+)
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+from config.settings import TELEGRAM_TOKEN, SCHEDULE
+from bot.commands import (
+    cmd_start,
+    cmd_portfolio,
+    cmd_allocation,
+    cmd_rebalance,
+    cmd_trade,
+    cmd_compliance,
+    cmd_clearance,
+    cmd_goal,
+    cmd_limits,
+    cmd_stock,
+    cmd_thesis,
+    cmd_cash,
+)
+from bot.routines import (
+    routine_pre_market,
+    routine_market_open,
+    routine_midday,
+    routine_end_of_day,
+    routine_weekly,
+)
+
+# ─────────────────────────────────────────────────────
+# LOGGING
+# ─────────────────────────────────────────────────────
+
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# ─────────────────────────────────────────────────────
+# SCHEDULER — 5 Daily Routines
+# ─────────────────────────────────────────────────────
+
+def setup_scheduler(app):
+    scheduler = AsyncIOScheduler(timezone="America/New_York")
+
+    # Routine 1 — Pre-Market 8:00 AM
+    scheduler.add_job(
+        routine_pre_market,
+        trigger="cron",
+        hour=8, minute=0,
+        day_of_week="mon-fri",
+        id="pre_market"
+    )
+
+    # Routine 2 — Market Open 9:35 AM
+    scheduler.add_job(
+        routine_market_open,
+        trigger="cron",
+        hour=9, minute=35,
+        day_of_week="mon-fri",
+        id="market_open"
+    )
+
+    # Routine 3 — Midday 12:30 PM
+    scheduler.add_job(
+        routine_midday,
+        trigger="cron",
+        hour=12, minute=30,
+        day_of_week="mon-fri",
+        id="midday"
+    )
+
+    # Routine 4 — End of Day 4:05 PM
+    scheduler.add_job(
+        routine_end_of_day,
+        trigger="cron",
+        hour=16, minute=5,
+        day_of_week="mon-fri",
+        id="end_of_day"
+    )
+
+    # Routine 5 — Weekly Review Friday 4:30 PM
+    scheduler.add_job(
+        routine_weekly,
+        trigger="cron",
+        hour=16, minute=30,
+        day_of_week="fri",
+        id="weekly_review"
+    )
+
+    scheduler.start()
+    logger.info("✅ Scheduler started — 5 routines active")
+    return scheduler
+
+# ─────────────────────────────────────────────────────
+# MAIN
+# ─────────────────────────────────────────────────────
+
+def main():
+    # Build app
+    app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+
+    # Register commands
+    app.add_handler(CommandHandler("start",      cmd_start))
+    app.add_handler(CommandHandler("portfolio",  cmd_portfolio))
+    app.add_handler(CommandHandler("allocation", cmd_allocation))
+    app.add_handler(CommandHandler("rebalance",  cmd_rebalance))
+    app.add_handler(CommandHandler("trade",      cmd_trade))
+    app.add_handler(CommandHandler("compliance", cmd_compliance))
+    app.add_handler(CommandHandler("clearance",  cmd_clearance))
+    app.add_handler(CommandHandler("goal",       cmd_goal))
+    app.add_handler(CommandHandler("limits",     cmd_limits))
+    app.add_handler(CommandHandler("stock",      cmd_stock))
+    app.add_handler(CommandHandler("thesis",     cmd_thesis))
+    app.add_handler(CommandHandler("cash",       cmd_cash))
+
+    # Start scheduler
+    setup_scheduler(app)
+
+    # Run bot
+    logger.info("🚀 KiKo starting — Kiran Komati's Portfolio Assistant")
+    logger.info(f"Goal: $1,000,000 by Dec 31, 2035")
+    logger.info(f"Required CAGR: 14.9%")
+
+    app.run_polling(drop_pending_updates=True)
+
+if __name__ == "__main__":
+    main()

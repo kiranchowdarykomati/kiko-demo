@@ -1,0 +1,539 @@
+# bot/commands.py
+# All Telegram bot command handlers
+
+import json
+from datetime import datetime
+from telegram import Update
+from telegram.ext import ContextTypes
+
+from bot.prices import get_all_prices, get_technicals, get_day_change
+from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date
+from bot.calculations import (
+    calculate_allocations, goal_progress,
+    project_portfolio, remaining_contributions, calculate_cagr
+)
+from bot.github_sync import (
+    read_file, write_file, append_to_trade_log, update_compliance
+)
+from config.settings import (
+    OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
+    SELL_LIMITS, TIERS, TIER_NAMES, GOAL_AMOUNT,
+    REQUIRED_CAGR, BASELINE_VALUE, ETF_TICKERS
+)
+
+# ─────────────────────────────────────────────────────
+# HOLDINGS STATE (loaded from GitHub on each command)
+# ─────────────────────────────────────────────────────
+
+# Current holdings — update these after each trade
+HOLDINGS = {
+    "MSFT":  {"shares": 51.08,  "avg_cost": 0},
+    "TSM":   {"shares": 50.07,  "avg_cost": 0},
+    "VRT":   {"shares": 42.01,  "avg_cost": 0},
+    "ASML":  {"shares": 7.03,   "avg_cost": 0},
+    "MRVL":  {"shares": 57.00,  "avg_cost": 0},
+    "GOOGL": {"shares": 24.25,  "avg_cost": 0},
+    "MPLX":  {"shares": 147.95, "avg_cost": 0},
+    "ISRG":  {"shares": 17.00,  "avg_cost": 0},
+    "AMZN":  {"shares": 30.00,  "avg_cost": 0},
+    "CVX":   {"shares": 32.30,  "avg_cost": 0},
+    "BRK-B": {"shares": 12.00,  "avg_cost": 0},
+    "NVDA":  {"shares": 27.61,  "avg_cost": 0},
+    "CRWD":  {"shares": 10.00,  "avg_cost": 0},
+    "SIVR":  {"shares": 15.00,  "avg_cost": 0},
+    "EME":   {"shares": 0.00,   "avg_cost": 0},
+}
+
+CASH = 17269.0
+
+TRADE_LOG = []  # Loaded from GitHub
+
+# ─────────────────────────────────────────────────────
+# HELPER: Enrich holdings with live prices
+# ─────────────────────────────────────────────────────
+
+def enrich_holdings():
+    """Add live prices and values to holdings."""
+    tickers = [t for t, d in HOLDINGS.items() if d["shares"] > 0]
+    prices = get_all_prices(tickers)
+    enriched = {}
+    total = 0
+
+    for ticker, data in HOLDINGS.items():
+        shares = data["shares"]
+        price = prices.get(ticker, 0)
+        value = round(shares * price, 2)
+        enriched[ticker] = {
+            "shares": shares,
+            "price": price,
+            "value": value,
+        }
+        total += value
+
+    return enriched, round(total, 2)
+
+# ─────────────────────────────────────────────────────
+# /start
+# ─────────────────────────────────────────────────────
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = (
+        "👋 *Hi, I'm KiKo!*\n"
+        "_Kiran Komati's personal portfolio assistant_\n"
+        "_$1,000,000 by December 31, 2035_\n\n"
+        "Available commands:\n\n"
+        "📊 *Portfolio*\n"
+        "/portfolio — Full holdings\n"
+        "/allocation — Current vs target %\n"
+        "/rebalance — What to do today\n"
+        "/cash — Cash position\n\n"
+        "📈 *Trading*\n"
+        "/trade buy NVDA 10 208.50\n"
+        "/trade sell TSM 26 388.00\n"
+        "/limits — All buy/sell limits\n"
+        "/signals — Buy/sell signals\n\n"
+        "🎯 *Goal*\n"
+        "/goal — $1M progress\n"
+        "/cagr — CAGR tracking\n\n"
+        "🔒 *Compliance*\n"
+        "/compliance — Active restrictions\n"
+        "/clearance NVDA — Check one ticker\n\n"
+        "📚 *Research*\n"
+        "/thesis NVDA — Why I own it\n"
+        "/stock NVDA — Price + technicals\n"
+    )
+    await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /portfolio
+# ─────────────────────────────────────────────────────
+
+async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Fetching live prices...")
+
+    holdings, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+
+    lines = [
+        f"💼 *Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
+        f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
+        "```",
+        f"{'Ticker':<7} {'Shares':>8} {'Price':>8} {'Value':>10} {'%':>6}",
+        "─" * 45,
+    ]
+
+    # Sort by value descending
+    sorted_holdings = sorted(
+        [(t, d) for t, d in holdings.items() if d["shares"] > 0],
+        key=lambda x: x[1]["value"],
+        reverse=True
+    )
+
+    for ticker, data in sorted_holdings:
+        pct = (data["value"] / total * 100) if total > 0 else 0
+        target = OPTIMAL_ALLOCATIONS.get(ticker, 0)
+        diff = pct - target
+        flag = " ▲" if diff > 5 else " ▼" if diff < -3 else ""
+        lines.append(
+            f"{ticker:<7} {data['shares']:>8.2f} "
+            f"${data['price']:>7.2f} "
+            f"${data['value']:>9,.0f} "
+            f"{pct:>5.1f}%{flag}"
+        )
+
+    lines.append("─" * 45)
+    lines.append(f"{'TOTAL':<7} {'':>8} {'':>8} ${total_stocks:>9,.0f}")
+    lines.append("```")
+    lines.append(f"\n_▲ = Overweight  ▼ = Underweight_")
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /allocation
+# ─────────────────────────────────────────────────────
+
+async def cmd_allocation(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Calculating allocations...")
+
+    holdings, total = enrich_holdings()
+    total_with_cash = total + CASH
+    allocs = calculate_allocations(holdings, total_with_cash)
+
+    lines = [
+        f"📊 *Allocation — {datetime.now().strftime('%b %d')}*\n",
+        "```",
+        f"{'Ticker':<7} {'Cur%':>6} {'Tgt%':>6} {'Diff':>7}  Action",
+        "─" * 50,
+    ]
+
+    for ticker, data in sorted(allocs.items(), key=lambda x: -abs(x[1]["diff"])):
+        lines.append(
+            f"{ticker:<7} {data['current_pct']:>5.1f}% "
+            f"{data['target_pct']:>5.1f}% "
+            f"{data['diff']:>+6.1f}%  "
+            f"{data['action'].replace('✅','').replace('⚠️','').replace('🔴','').strip()}"
+        )
+
+    lines.append("```")
+
+    # Summary of urgent actions
+    urgent = [t for t, d in allocs.items() if "🔴" in d["action"]]
+    if urgent:
+        lines.append(f"\n🔴 *Urgent rebalancing needed:* {', '.join(urgent)}")
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /rebalance
+# ─────────────────────────────────────────────────────
+
+async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Building rebalancing plan...")
+
+    holdings, total = enrich_holdings()
+    total_with_cash = total + CASH
+    allocs = calculate_allocations(holdings, total_with_cash)
+
+    restrictions = get_all_restrictions(TRADE_LOG)
+    restricted_tickers = [r["ticker"] for r in restrictions]
+
+    sells = [(t, d) for t, d in allocs.items() if d["diff"] > 5]
+    buys = [(t, d) for t, d in allocs.items() if d["diff"] < -3]
+
+    lines = [f"⚖️ *Rebalancing Plan — {datetime.now().strftime('%b %d')}*\n"]
+
+    if sells:
+        lines.append("*SELL / TRIM:*")
+        for ticker, data in sorted(sells, key=lambda x: -x[1]["diff"]):
+            locked = "⛔ LOCKED" if ticker in restricted_tickers else ""
+            lines.append(
+                f"• {ticker}: {data['current_pct']}% → {data['target_pct']}% "
+                f"(trim ${abs(data['dollar_diff']):,.0f}) {locked}"
+            )
+
+    if buys:
+        lines.append("\n*BUY / ADD:*")
+        for ticker, data in sorted(buys, key=lambda x: x[1]["diff"]):
+            locked = "⛔ LOCKED" if ticker in restricted_tickers else ""
+            limit = BUY_LIMITS.get(ticker, "market")
+            lines.append(
+                f"• {ticker}: {data['current_pct']}% → {data['target_pct']}% "
+                f"(add ${abs(data['dollar_diff']):,.0f}) @ ${limit} {locked}"
+            )
+
+    if restricted_tickers:
+        lines.append(f"\n_⛔ Restricted: {', '.join(restricted_tickers)}_")
+
+    lines.append("\n_Use /trade to log each order_")
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /trade
+# ─────────────────────────────────────────────────────
+
+async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    args = context.args
+
+    if len(args) < 4:
+        await update.message.reply_text(
+            "Usage: /trade [buy|sell] [TICKER] [SHARES] [PRICE]\n"
+            "Example: /trade buy NVDA 10 208.50"
+        )
+        return
+
+    action = args[0].lower()
+    ticker = args[1].upper()
+    try:
+        shares = float(args[2])
+        price = float(args[3])
+    except ValueError:
+        await update.message.reply_text("❌ Invalid shares or price. Use numbers.")
+        return
+
+    if action not in ["buy", "sell"]:
+        await update.message.reply_text("❌ Action must be 'buy' or 'sell'")
+        return
+
+    # Compliance check
+    compliance = check_clearance(ticker, TRADE_LOG)
+    if not compliance["cleared"]:
+        await update.message.reply_text(compliance["message"])
+        return
+
+    # Calculate impact
+    total_cost = round(shares * price, 2)
+    trade_date = datetime.now().strftime("%Y-%m-%d")
+    unlock_date = get_unlock_date(trade_date)
+
+    # Update holdings
+    if action == "buy":
+        HOLDINGS[ticker] = HOLDINGS.get(ticker, {"shares": 0, "avg_cost": 0})
+        HOLDINGS[ticker]["shares"] = round(
+            HOLDINGS[ticker]["shares"] + shares, 4
+        )
+        global CASH
+        CASH = round(CASH - total_cost, 2)
+    else:
+        if ticker not in HOLDINGS or HOLDINGS[ticker]["shares"] < shares:
+            await update.message.reply_text(
+                f"❌ Cannot sell {shares} shares of {ticker} — insufficient position"
+            )
+            return
+        HOLDINGS[ticker]["shares"] = round(
+            HOLDINGS[ticker]["shares"] - shares, 4
+        )
+        CASH = round(CASH + total_cost, 2)
+
+    # Log trade
+    trade_entry = {
+        "date": trade_date,
+        "action": action,
+        "ticker": ticker,
+        "shares": shares,
+        "price": price,
+        "total": total_cost
+    }
+    TRADE_LOG.append(trade_entry)
+
+    # Update .md files
+    log_row = (
+        f"| {trade_date} | {action.upper()} | {ticker} | "
+        f"{shares} | ${price} | ${total_cost:,.2f} | Manual entry |"
+    )
+    append_to_trade_log(log_row)
+
+    if ticker not in [t.upper() for t in ETF_TICKERS]:
+        update_compliance(ticker, action.upper(), trade_date, unlock_date)
+
+    # Get new portfolio value for impact
+    holdings, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+    new_pct = (holdings[ticker]["value"] / total * 100) if total > 0 else 0
+    target_pct = OPTIMAL_ALLOCATIONS.get(ticker, 0)
+
+    etf_note = " _(ETF — no compliance lock)_" if ticker in ETF_TICKERS else ""
+
+    msg = (
+        f"✅ *Trade Logged*\n\n"
+        f"Action: *{action.upper()} {ticker}*\n"
+        f"Shares: {shares}\n"
+        f"Price: ${price:,.2f}\n"
+        f"Total: ${total_cost:,.2f}\n\n"
+        f"*Portfolio Impact:*\n"
+        f"{ticker}: {new_pct:.1f}% (target: {target_pct}%)\n"
+        f"Cash: ${CASH:,.2f}\n\n"
+        f"*Compliance:*\n"
+        f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if ticker not in ETF_TICKERS else '✅ ETF — no restriction'}\n\n"
+        f"_/portfolio to see full update_"
+    )
+
+    await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /compliance
+# ─────────────────────────────────────────────────────
+
+async def cmd_compliance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    restrictions = get_all_restrictions(TRADE_LOG)
+
+    if not restrictions:
+        msg = "✅ *No active restrictions*\n\nAll tickers are clear to trade."
+    else:
+        lines = ["🔒 *Active Compliance Restrictions*\n"]
+        for r in restrictions:
+            lines.append(
+                f"• *{r['ticker']}* — {r['action']} on {r['trade_date']}\n"
+                f"  Unlocks: {r['unlock_date']} ({r['days_left']} days left)"
+            )
+        lines.append(f"\n_ETFs (GLD, SIVR) always exempt_")
+        msg = "\n".join(lines)
+
+    await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /clearance
+# ─────────────────────────────────────────────────────
+
+async def cmd_clearance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Usage: /clearance TICKER\nExample: /clearance NVDA")
+        return
+
+    ticker = context.args[0].upper()
+    result = check_clearance(ticker, TRADE_LOG)
+    await update.message.reply_text(result["message"])
+
+# ─────────────────────────────────────────────────────
+# /goal
+# ─────────────────────────────────────────────────────
+
+async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+
+    progress = goal_progress(total)
+    contribs = remaining_contributions()
+    projections = project_portfolio(total)
+
+    lines = [
+        "🎯 *$1,000,000 Goal Tracker*\n",
+        f"Current value: *${total:,.0f}*",
+        f"Progress: *{progress['progress_pct']}%* of $1M",
+        f"Gap to goal: ${progress['gap']:,.0f}\n",
+        f"Required CAGR: *{REQUIRED_CAGR}%*",
+        f"Years remaining: *{progress['years_left']}*\n",
+        f"*Contributions:*",
+        f"Contributed: ${contribs['contributed_so_far']:,.0f}",
+        f"Remaining: ${contribs['remaining_to_contribute']:,.0f}",
+        f"({contribs['months_remaining']} months × $1,500)\n",
+        f"*Projections at {REQUIRED_CAGR}% CAGR:*",
+    ]
+
+    for year in [2028, 2030, 2032, 2033, 2034, 2035]:
+        val = projections.get(year, 0)
+        hit = "✅" if val >= GOAL_AMOUNT else ""
+        lines.append(f"  {year}: ${val:,.0f} {hit}")
+
+    status = "🟢 ON TRACK" if progress["on_track"] else "🔴 NEEDS ATTENTION"
+    lines.append(f"\n*Status: {status}*")
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /limits
+# ─────────────────────────────────────────────────────
+
+async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    prices = get_all_prices(
+        list(BUY_LIMITS.keys()) + list(SELL_LIMITS.keys())
+    )
+
+    lines = ["📋 *Limit Orders*\n", "*BUY LIMITS:*", "```",
+             f"{'Ticker':<8} {'Limit':>8} {'Current':>9} {'Distance':>10}",
+             "─" * 40]
+
+    for ticker, limit in BUY_LIMITS.items():
+        price = prices.get(ticker, 0)
+        if price > 0:
+            dist = ((price - limit) / price) * 100
+            status = "🔥 NEAR" if dist <= 3 else ""
+            lines.append(
+                f"{ticker:<8} ${limit:>7.2f} ${price:>8.2f} {dist:>+9.1f}% {status}"
+            )
+
+    lines.append("```\n*SELL LIMITS:*\n```")
+    lines.append(f"{'Ticker':<8} {'Limit':>8} {'Current':>9} {'Distance':>10}")
+    lines.append("─" * 40)
+
+    for ticker, limit in SELL_LIMITS.items():
+        price = prices.get(ticker, 0)
+        if price > 0:
+            dist = ((limit - price) / price) * 100
+            status = "🔥 NEAR" if dist <= 3 else ""
+            lines.append(
+                f"{ticker:<8} ${limit:>7.2f} ${price:>8.2f} {dist:>+9.1f}% {status}"
+            )
+
+    lines.append("```")
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /stock
+# ─────────────────────────────────────────────────────
+
+async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Usage: /stock TICKER\nExample: /stock NVDA")
+        return
+
+    ticker = context.args[0].upper()
+    await update.message.reply_text(f"⏳ Fetching {ticker} data...")
+
+    tech = get_technicals(ticker)
+    if "error" in tech:
+        await update.message.reply_text(f"❌ Error fetching {ticker}: {tech['error']}")
+        return
+
+    change = get_day_change(ticker)
+    tier = TIERS.get(ticker, "—")
+    tier_name = TIER_NAMES.get(tier, "—")
+    target = OPTIMAL_ALLOCATIONS.get(ticker, "—")
+    buy_limit = BUY_LIMITS.get(ticker, "—")
+
+    rsi_label = (
+        "🔴 Overbought" if tech["rsi"] > 70 else
+        "🟢 Oversold" if tech["rsi"] < 30 else
+        "🟡 Neutral"
+    )
+
+    trend_emoji = "📈" if tech["trend"] == "Bullish" else "📉" if tech["trend"] == "Bearish" else "➡️"
+
+    msg = (
+        f"📊 *{ticker}*\n\n"
+        f"Price: *${tech['price']:,.2f}* "
+        f"({change.get('emoji','')}{change.get('change_pct', 0):+.2f}% today)\n\n"
+        f"*Technicals:*\n"
+        f"RSI (14): {tech['rsi']} — {rsi_label}\n"
+        f"50-day MA: ${tech['ma50']:,.2f} "
+        f"({'above' if tech['above_50ma'] else 'below'})\n"
+        f"200-day MA: ${tech.get('ma200', 0):,.2f} "
+        f"({'above' if tech['above_200ma'] else 'below'})\n"
+        f"Trend: {trend_emoji} {tech['trend']}\n\n"
+        f"*Portfolio Info:*\n"
+        f"Tier: {tier} — {tier_name}\n"
+        f"Target allocation: {target}%\n"
+        f"Buy limit: ${buy_limit}\n\n"
+        f"_/thesis {ticker} for investment thesis_"
+    )
+
+    await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /thesis
+# ─────────────────────────────────────────────────────
+
+async def cmd_thesis(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Usage: /thesis TICKER\nExample: /thesis NVDA")
+        return
+
+    ticker = context.args[0].upper()
+    thesis_content = read_file("thesis")
+
+    # Extract the section for this ticker
+    lines = thesis_content.split("\n")
+    capture = False
+    section = []
+
+    for line in lines:
+        if f"### {ticker}" in line:
+            capture = True
+        elif capture and line.startswith("### ") and ticker not in line:
+            break
+        if capture:
+            section.append(line)
+
+    if section:
+        # Trim to reasonable Telegram message length
+        text = "\n".join(section[:40])
+        await update.message.reply_text(
+            f"📖 *Thesis: {ticker}*\n\n{text}",
+            parse_mode="Markdown"
+        )
+    else:
+        await update.message.reply_text(
+            f"❌ No thesis found for {ticker}. Check 5_thesis.md"
+        )
+
+# ─────────────────────────────────────────────────────
+# /cash
+# ─────────────────────────────────────────────────────
+
+async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = (
+        f"💵 *Cash Position*\n\n"
+        f"Available cash: *${CASH:,.2f}*\n\n"
+        f"_Use /rebalance to see deployment priorities_"
+    )
+    await update.message.reply_text(msg, parse_mode="Markdown")
