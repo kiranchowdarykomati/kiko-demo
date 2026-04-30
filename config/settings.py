@@ -1,16 +1,23 @@
 # config/settings.py
 # KiKo Configuration
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 # ─────────────────────────────────────────
-# FILL THESE IN BEFORE RUNNING
+# SECRETS — loaded from .env
 # ─────────────────────────────────────────
 
-TELEGRAM_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"   # from @BotFather
-TELEGRAM_CHAT_ID = "YOUR_CHAT_ID"             # your personal chat ID
+TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 
-GITHUB_TOKEN = "YOUR_GITHUB_PAT"             # GitHub personal access token
-GITHUB_REPO = "YOUR_USERNAME/kiko"  # e.g. "johndoe/kiko"
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
+GITHUB_REPO = os.getenv("GITHUB_REPO", "")
 GITHUB_BRANCH = "main"
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 # ─────────────────────────────────────────
 # PORTFOLIO CONSTANTS — DO NOT CHANGE
