@@ -115,11 +115,11 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     total = total_stocks + CASH
 
     lines = [
-        f"💼 *Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
+        f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
         f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
         "```",
-        f"{'Ticker':<7} {'Shares':>8} {'Price':>8} {'Value':>10} {'%':>6}",
-        "─" * 45,
+        f"{'Ticker':<7} {'Cur%':>5} {'Tgt%':>5} {'Diff':>6}  Action",
+        "─" * 42,
     ]
 
     # Sort by value descending
@@ -133,18 +133,28 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pct = (data["value"] / total * 100) if total > 0 else 0
         target = OPTIMAL_ALLOCATIONS.get(ticker, 0)
         diff = pct - target
-        flag = " ▲" if diff > 5 else " ▼" if diff < -3 else ""
+
+        # Action based on diff
+        if diff >= 5:
+            action = "🔴 Trim"
+        elif diff >= 2:
+            action = "⚠️ Trim"
+        elif diff <= -5:
+            action = "🔴 Add"
+        elif diff <= -2:
+            action = "🟡 Add"
+        else:
+            action = "✅ Hold"
+
         lines.append(
-            f"{ticker:<7} {data['shares']:>8.2f} "
-            f"${data['price']:>7.2f} "
-            f"${data['value']:>9,.0f} "
-            f"{pct:>5.1f}%{flag}"
+            f"{ticker:<7} {pct:>4.1f}% {target:>4.1f}% "
+            f"{diff:>+5.1f}%  {action}"
         )
 
-    lines.append("─" * 45)
-    lines.append(f"{'TOTAL':<7} {'':>8} {'':>8} ${total_stocks:>9,.0f}")
+    lines.append("─" * 42)
+    lines.append(f"Total stocks: ${total_stocks:,.0f}")
     lines.append("```")
-    lines.append(f"\n_▲ = Overweight  ▼ = Underweight_")
+    lines.append(f"\n_🔴 >5% drift  ⚠️ 2-5% drift  ✅ On target_")
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
