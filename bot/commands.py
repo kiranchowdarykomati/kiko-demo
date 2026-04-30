@@ -118,8 +118,8 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
         f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
         "```",
-        f"{'Ticker':<7} {'Cur%':>5} {'Tgt%':>5} {'Diff':>6}  Action",
-        "─" * 42,
+        f"{'Ticker':<7} {'Cur%':>5} {'Tgt%':>5} {'Dif%':>6}  Action",
+        "─" * 34,
     ]
 
     # Sort by value descending
@@ -147,11 +147,11 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
             action = "✅ Hold"
 
         lines.append(
-            f"{ticker:<7} {pct:>4.1f}% {target:>4.1f}% "
-            f"{diff:>+5.1f}%  {action}"
+            f"{ticker:<7} {pct:>5.1f} {target:>5.1f} "
+            f"{diff:>+6.1f}  {action}"
         )
 
-    lines.append("─" * 42)
+    lines.append("─" * 34)
     lines.append(f"Total stocks: ${total_stocks:,.0f}")
     lines.append("```")
     lines.append(f"\n_🔴 >5% drift  ⚠️ 2-5% drift  ✅ On target_")
