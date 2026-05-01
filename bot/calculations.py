@@ -83,13 +83,36 @@ def project_portfolio(
 
     contribution_end = datetime.strptime(CONTRIBUTION_END, "%Y-%m-%d")
     current_year = datetime.now().year
+    today = datetime.now()
+    end_of_2026 = datetime(2026, 12, 31)
+    contribution_start = datetime.strptime("2026-01-01", "%Y-%m-%d")
 
     projections = {}
     value = current_value
 
+    # Handle partial 2026 first (May-Dec remaining)
+    if current_year == 2026 and today < end_of_2026:
+        # Calculate remaining months in 2026
+        days_remaining = (end_of_2026 - today).days
+        months_remaining_2026 = max(1, round(days_remaining / 30.44))
+
+        # Grow for remaining months of 2026
+        value = value * ((1 + monthly_rate) ** months_remaining_2026)
+
+        # Add contributions for remaining 2026 months
+        if end_of_2026 <= contribution_end:
+            fv_contrib_2026 = MONTHLY_CONTRIBUTION * (
+                ((1 + monthly_rate) ** months_remaining_2026 - 1) / monthly_rate
+            )
+            value += fv_contrib_2026
+
+        projections[2026] = round(value)
+
+    # Now project full years 2027 onward
     for year_offset in range(1, years + 1):
         proj_year = current_year + year_offset
-        proj_date = datetime(proj_year, 12, 31)
+        if proj_year <= 2026:
+            continue
 
         # Monthly compounding with contributions
         months_of_contributions = 0
@@ -99,7 +122,7 @@ def project_portfolio(
             else:
                 months_of_contributions = contribution_end.month
 
-        # Compound current value
+        # Compound current value for full year
         value = value * (1 + rate)
 
         # Add future value of monthly contributions this year
@@ -112,6 +135,7 @@ def project_portfolio(
         projections[proj_year] = round(value)
 
     return projections
+
 
 def goal_progress(current_value: float) -> dict:
     """Calculate progress toward $1M goal."""
@@ -153,7 +177,7 @@ def remaining_contributions() -> dict:
     )
     months_done = (
         (today.year - contribution_start.year) * 12 +
-        (today.month - contribution_start.month)
+        (today.month - contribution_start.month) + 1  # Include current month
     )
     months_remaining = max(0, months_total - months_done)
 
