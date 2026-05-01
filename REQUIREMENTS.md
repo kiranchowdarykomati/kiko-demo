@@ -64,7 +64,7 @@ Target:                $1,000,000
 Deadline:              December 31, 2035
 Current Value:         $147,862 (April 2026)
 Time Horizon:          9.67 years
-Required CAGR:         14.9%
+Required CAGR:         16.8%
 Monthly Contribution:  $1,500
 Contribution Start:    January 2026
 Contribution End:      December 2030
@@ -152,7 +152,7 @@ Framework:       Jensen Huang's AI 5-Layer Cake
 ### 4.6 Goal Tracking
 ```
 ✅ REQ-031: Show progress toward $1M at any time
-✅ REQ-032: Track actual CAGR vs required 14.9%
+✅ REQ-032: Track actual CAGR vs required 16.8%
 ✅ REQ-033: Show year-by-year projection table
 ✅ REQ-034: Flag if CAGR falls below 13% for 2 quarters
 ✅ REQ-035: Track monthly contributions
@@ -613,6 +613,11 @@ Apr 24, 2026 — Initial requirements created
   - Required CAGR corrected to 14.9%
     (contributions started Jan 2026 not May)
 
+Apr 30, 2026 — Required CAGR recalculated to 16.8%
+  - Previous 14.9% had arithmetic error in 2035 projection row
+  - Recalculated from $147,862 with $84K remaining contributions
+  - 16.8% CAGR reaches $1,006,514 by December 2035
+
 Apr 26, 2026 — Free-form chat clarified
   - Confirmed Telegram bot = co-pilot not autopilot
   - Confirmed Gemini free tier sufficient
@@ -974,8 +979,8 @@ Required CAGR recalculates:
    - Time remaining to Dec 31, 2035
 
 Shows direction in morning brief:
-🟢 Required CAGR: 14.6% ↓ (was 14.9%)
-🔴 Required CAGR: 15.2% ↑ (was 14.9%)
+🟢 Required CAGR: 16.5% ↓ (was 16.8%)
+🔴 Required CAGR: 17.1% ↑ (was 16.8%)
 
 Stores weekly snapshots in goal_tracker.json:
 {
