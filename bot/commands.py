@@ -13,7 +13,8 @@ from bot.calculations import (
     project_portfolio, remaining_contributions, calculate_cagr
 )
 from bot.github_sync import (
-    read_file, write_file, append_to_trade_log, update_compliance
+    read_file, write_file, append_to_trade_log, update_compliance,
+    read_json, write_json
 )
 from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
@@ -25,26 +26,10 @@ from config.settings import (
 # HOLDINGS STATE (loaded from GitHub on each command)
 # ─────────────────────────────────────────────────────
 
-# Current holdings — update these after each trade
-HOLDINGS = {
-    "MSFT":  {"shares": 51.08,  "avg_cost": 0},
-    "TSM":   {"shares": 50.07,  "avg_cost": 0},
-    "VRT":   {"shares": 42.01,  "avg_cost": 0},
-    "ASML":  {"shares": 7.03,   "avg_cost": 0},
-    "MRVL":  {"shares": 57.00,  "avg_cost": 0},
-    "GOOGL": {"shares": 24.25,  "avg_cost": 0},
-    "MPLX":  {"shares": 147.95, "avg_cost": 0},
-    "ISRG":  {"shares": 17.00,  "avg_cost": 0},
-    "AMZN":  {"shares": 30.00,  "avg_cost": 0},
-    "CVX":   {"shares": 32.30,  "avg_cost": 0},
-    "BRK-B": {"shares": 12.00,  "avg_cost": 0},
-    "NVDA":  {"shares": 27.61,  "avg_cost": 0},
-    "CRWD":  {"shares": 10.00,  "avg_cost": 0},
-    "SIVR":  {"shares": 15.00,  "avg_cost": 0},
-    "EME":   {"shares": 0.00,   "avg_cost": 0},
-}
-
-CASH = 17269.0
+# Holdings loaded from GitHub at startup
+_state   = read_json("holdings")
+HOLDINGS = _state.get("positions", {})
+CASH     = float(_state.get("cash", 0.0))
 
 TRADE_LOG = []  # Loaded from GitHub
 
@@ -317,6 +302,15 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if ticker not in [t.upper() for t in ETF_TICKERS]:
         update_compliance(ticker, action.upper(), trade_date, unlock_date)
+
+    write_json("holdings", {
+        "last_updated": trade_date,
+        "cash": CASH,
+        "positions": {
+            t: {"shares": d["shares"], "avg_cost": d["avg_cost"]}
+            for t, d in HOLDINGS.items()
+        }
+    })
 
     # Get new portfolio value for impact
     holdings, total_stocks = enrich_holdings()

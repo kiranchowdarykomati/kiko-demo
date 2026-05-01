@@ -2,11 +2,16 @@
 # Reads and writes .md files to GitHub
 
 import base64
+import json
 from datetime import datetime
 from github import Github
 from config.settings import GITHUB_TOKEN, GITHUB_REPO, GITHUB_BRANCH
 
 # File paths in GitHub repo
+JSON_FILES = {
+    "holdings": "data/json/holdings.json",
+}
+
 MD_FILES = {
     "holdings":    "data/1_holdings.md",
     "allocations": "data/2_allocations.md",
@@ -88,6 +93,49 @@ def update_compliance(ticker: str, action: str, trade_date: str, unlock_date: st
         )
     except Exception as e:
         print(f"Compliance update error: {e}")
+        return False
+
+def read_json(filename: str) -> dict:
+    """Read a JSON file from GitHub. Returns parsed dict, or {} on error."""
+    try:
+        repo = get_github_client()
+        path = JSON_FILES.get(filename)
+        if not path:
+            return {}
+        content = repo.get_contents(path, ref=GITHUB_BRANCH)
+        raw = base64.b64decode(content.content).decode("utf-8")
+        return json.loads(raw)
+    except Exception as e:
+        print(f"GitHub read_json error ({filename}): {e}")
+        return {}
+
+def write_json(filename: str, data: dict) -> bool:
+    """Write a dict as JSON to GitHub. Creates the file if it doesn't exist."""
+    try:
+        repo = get_github_client()
+        path = JSON_FILES.get(filename)
+        if not path:
+            return False
+        new_content = json.dumps(data, indent=2)
+        try:
+            existing = repo.get_contents(path, ref=GITHUB_BRANCH)
+            repo.update_file(
+                path=path,
+                message=f"[{datetime.now().strftime('%b %d %Y')}] Update {filename}.json",
+                content=new_content,
+                sha=existing.sha,
+                branch=GITHUB_BRANCH
+            )
+        except Exception:
+            repo.create_file(
+                path=path,
+                message=f"[{datetime.now().strftime('%b %d %Y')}] Create {filename}.json",
+                content=new_content,
+                branch=GITHUB_BRANCH
+            )
+        return True
+    except Exception as e:
+        print(f"GitHub write_json error ({filename}): {e}")
         return False
 
 def push_all_files(updated_files: dict) -> bool:
