@@ -23,13 +23,32 @@ from config.settings import (
 )
 
 # ─────────────────────────────────────────────────────
-# HOLDINGS STATE (loaded from GitHub on each command)
+# HOLDINGS STATE (loaded from GitHub at startup, with fallback defaults)
 # ─────────────────────────────────────────────────────
 
-# Holdings loaded from GitHub at startup
-_state   = read_json("holdings")
-HOLDINGS = _state.get("positions", {})
-CASH     = float(_state.get("cash", 0.0))
+# Fallback defaults if GitHub not configured
+_DEFAULT_HOLDINGS = {
+    "MSFT":  {"shares": 51.08,  "avg_cost": 0},
+    "TSM":   {"shares": 50.07,  "avg_cost": 0},
+    "VRT":   {"shares": 42.01,  "avg_cost": 0},
+    "ASML":  {"shares": 7.03,   "avg_cost": 0},
+    "MRVL":  {"shares": 57.00,  "avg_cost": 0},
+    "GOOGL": {"shares": 24.25,  "avg_cost": 0},
+    "MPLX":  {"shares": 147.95, "avg_cost": 0},
+    "ISRG":  {"shares": 17.00,  "avg_cost": 0},
+    "AMZN":  {"shares": 30.00,  "avg_cost": 0},
+    "CVX":   {"shares": 32.30,  "avg_cost": 0},
+    "BRK-B": {"shares": 12.00,  "avg_cost": 0},
+    "NVDA":  {"shares": 27.61,  "avg_cost": 0},
+    "CRWD":  {"shares": 10.00,  "avg_cost": 0},
+    "SIVR":  {"shares": 15.00,  "avg_cost": 0},
+    "EME":   {"shares": 0.00,   "avg_cost": 0},
+}
+
+# Try to load from GitHub; fall back to defaults if GitHub fails or is not configured
+_state = read_json("holdings")
+HOLDINGS = _state.get("positions", _DEFAULT_HOLDINGS) if _state else _DEFAULT_HOLDINGS
+CASH = float(_state.get("cash", 17269.0)) if _state else 17269.0
 
 TRADE_LOG = []  # Loaded from GitHub
 
