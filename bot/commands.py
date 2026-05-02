@@ -19,7 +19,8 @@ from bot.github_sync import (
 from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
     SELL_LIMITS, TIERS, TIER_NAMES, GOAL_AMOUNT,
-    REQUIRED_CAGR, BASELINE_VALUE, ETF_TICKERS
+    REQUIRED_CAGR, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
+    BASELINE_VALUE, ETF_TICKERS
 )
 
 # ─────────────────────────────────────────────────────
@@ -475,29 +476,43 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     progress = goal_progress(total)
     contribs = remaining_contributions()
-    projections = project_portfolio(total)
+
+    proj_floor   = project_portfolio(total, cagr=CAGR_FLOOR)
+    proj_target  = project_portfolio(total, cagr=CAGR_TARGET)
+    proj_stretch = project_portfolio(total, cagr=CAGR_STRETCH)
+
+    def fmt_proj(v):
+        if v >= 1_000_000:
+            s = f"{v / 1_000_000:.2f}".rstrip('0').rstrip('.')
+            return f"${s}M"
+        return f"${round(v / 1000)}K"
 
     lines = [
-        "🎯 *$1,000,000 Goal Tracker*\n",
-        f"Current value: *${total:,.0f}*",
-        f"Progress: *{progress['progress_pct']}%* of $1M",
-        f"Gap to goal: ${progress['gap']:,.0f}\n",
-        f"Required CAGR: *{REQUIRED_CAGR}%*",
-        f"Years remaining: *{progress['years_left']}*\n",
-        f"*Contributions:*",
-        f"Contributed: ${contribs['contributed_so_far']:,.0f}",
-        f"Remaining: ${contribs['remaining_to_contribute']:,.0f}",
-        f"({contribs['months_remaining']} months × $1,500)\n",
-        f"*Projections at {REQUIRED_CAGR}% CAGR:*",
+        "🎯 *KiKo Goal Tracker*\n",
+        f"Portfolio: *${total:,.0f}*",
+        f"Progress: {progress['progress_pct']}% of $1,000,000",
+        f"Time left: {progress['years_left']} years\n",
+        "📊 *CAGR Targets*",
+        f"🟢 Floor:   {CAGR_FLOOR}% → ${proj_floor.get(2035, 0):,.0f}",
+        f"🎯 Target:  {CAGR_TARGET}% → ${proj_target.get(2035, 0):,.0f}",
+        f"🚀 Stretch: {CAGR_STRETCH}% → ${proj_stretch.get(2035, 0):,.0f}\n",
+        f"📈 *Year by Year (Target {CAGR_TARGET}%)*",
     ]
 
-    for year in [2028, 2030, 2032, 2033, 2034, 2035]:
-        val = projections.get(year, 0)
-        hit = "✅" if val >= GOAL_AMOUNT else ""
-        lines.append(f"  {year}: ${val:,.0f} {hit}")
+    for y1, y2 in [(2027, 2030), (2032, 2034)]:
+        lines.append(
+            f"{y1}: {fmt_proj(proj_target.get(y1, 0))}  "
+            f"{y2}: {fmt_proj(proj_target.get(y2, 0))}"
+        )
+    v_2035 = proj_target.get(2035, 0)
+    lines.append(f"2035: {fmt_proj(v_2035)}{' ✅' if v_2035 >= GOAL_AMOUNT else ''}\n")
 
-    status = "🟢 ON TRACK" if progress["on_track"] else "🔴 NEEDS ATTENTION"
-    lines.append(f"\n*Status: {status}*")
+    lines += [
+        "💰 *Contributions*",
+        f"Done:      ${contribs['contributed_so_far']:,.0f} ({contribs['months_done']} months)",
+        f"Remaining: ${contribs['remaining_to_contribute']:,.0f} ({contribs['months_remaining']} months)\n",
+        f"Status: 🎯 Targeting {CAGR_TARGET}% CAGR",
+    ]
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
