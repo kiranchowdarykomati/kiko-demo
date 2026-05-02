@@ -28,21 +28,22 @@ from config.settings import (
 
 # Fallback defaults if GitHub not configured
 _DEFAULT_HOLDINGS = {
-    "MSFT":  {"shares": 51.08,  "avg_cost": 0},
-    "TSM":   {"shares": 50.07,  "avg_cost": 0},
-    "VRT":   {"shares": 42.01,  "avg_cost": 0},
-    "ASML":  {"shares": 7.03,   "avg_cost": 0},
-    "MRVL":  {"shares": 57.00,  "avg_cost": 0},
-    "GOOGL": {"shares": 24.25,  "avg_cost": 0},
-    "MPLX":  {"shares": 147.95, "avg_cost": 0},
-    "ISRG":  {"shares": 17.00,  "avg_cost": 0},
-    "AMZN":  {"shares": 30.00,  "avg_cost": 0},
-    "CVX":   {"shares": 32.30,  "avg_cost": 0},
-    "BRK-B": {"shares": 12.00,  "avg_cost": 0},
-    "NVDA":  {"shares": 27.61,  "avg_cost": 0},
-    "CRWD":  {"shares": 10.00,  "avg_cost": 0},
-    "SIVR":  {"shares": 15.00,  "avg_cost": 0},
-    "EME":   {"shares": 0.00,   "avg_cost": 0},
+    "MSFT":  {"shares": 51.083,  "avg_cost": 257.58},
+    "TSM":   {"shares": 50.075,  "avg_cost": 358.23},
+    "VRT":   {"shares": 42.010,  "avg_cost": 236.35},
+    "ASML":  {"shares": 7.034,   "avg_cost": 750.31},
+    "MRVL":  {"shares": 57.021,  "avg_cost": 76.52},
+    "GOOGL": {"shares": 24.251,  "avg_cost": 206.80},
+    "MPLX":  {"shares": 147.955, "avg_cost": 39.78},
+    "AMZN":  {"shares": 30.000,  "avg_cost": 206.50},
+    "ISRG":  {"shares": 17.000,  "avg_cost": 486.70},
+    "CVX":   {"shares": 32.303,  "avg_cost": 162.60},
+    "BRK-B": {"shares": 12.000,  "avg_cost": 492.00},
+    "NVDA":  {"shares": 27.609,  "avg_cost": 181.13},
+    "CRWD":  {"shares": 10.000,  "avg_cost": 194.90},
+    "SIVR":  {"shares": 15.000,  "avg_cost": 77.20},
+    "EME":   {"shares": 0.000,   "avg_cost": 0.00},
+    "GLD":   {"shares": 0.000,   "avg_cost": 0.00},
 }
 
 # Try to load from GitHub; fall back to defaults if GitHub fails or is not configured
@@ -122,8 +123,8 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
         f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
         "```",
-        f"{'Ticker':<6} {'Shs':>5} {'Price':>7} {'Val':>5} {'Cur%':>4} {'Tgt%':>4} {'Dif%':>5}  Action",
-        "─" * 50,
+        f"{'Tkr':<6} {'Shs':>5} {'Price':>7} {'Val':>5} {'Cur%':>4} {'Tgt%':>4} {'Dif%':>5} {'G/L%':>7}  Action",
+        "─" * 58,
     ]
 
     # Sort by value descending
@@ -141,6 +142,13 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         val_str = f"{data['value'] / 1000:.1f}k"
         price_str = f"{data['price']:,.0f}"
 
+        avg_cost = HOLDINGS.get(ticker, {}).get("avg_cost", 0)
+        if avg_cost > 0 and data["price"] > 0:
+            gl_pct = ((data["price"] - avg_cost) / avg_cost) * 100
+            gl_str = f"{gl_pct:+.1f}%"
+        else:
+            gl_str = "--"
+
         if diff >= 5:
             action = "🔴 T"
         elif diff >= 2:
@@ -154,10 +162,10 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         lines.append(
             f"{ticker:<6} {data['shares']:>5.1f} {price_str:>7} {val_str:>5} "
-            f"{pct:>4.1f} {target:>4.1f} {diff:>+5.1f}  {action}"
+            f"{pct:>4.1f} {target:>4.1f} {diff:>+5.1f} {gl_str:>7}  {action}"
         )
 
-    lines.append("─" * 50)
+    lines.append("─" * 58)
     lines.append(f"Total stocks: ${total_stocks:,.0f}")
     lines.append("```")
     lines.append(f"\n_🔴 >5% drift  ⚠️ 2-5% drift  ✅ On target_")
