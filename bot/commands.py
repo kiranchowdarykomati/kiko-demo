@@ -123,11 +123,10 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
         f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
         "```",
-        f"{'Tkr':<6} {'Shs':>5} {'Price':>7} {'Val':>5} {'Cur%':>4} {'Tgt%':>4} {'Dif%':>5} {'G/L%':>7}  Action",
-        "─" * 58,
+        f"{'Tkr':<5}  {'Cur%':>5}  {'Tgt%':>5}  {'Dif%':>5}  Action   E/X",
+        "─" * 42,
     ]
 
-    # Sort by value descending
     sorted_holdings = sorted(
         [(t, d) for t, d in holdings.items() if d["shares"] > 0],
         key=lambda x: x[1]["value"],
@@ -135,40 +134,42 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     for ticker, data in sorted_holdings:
-        pct = (data["value"] / total * 100) if total > 0 else 0
+        pct    = (data["value"] / total * 100) if total > 0 else 0
         target = OPTIMAL_ALLOCATIONS.get(ticker, 0)
-        diff = pct - target
-
-        val_str = f"{data['value'] / 1000:.1f}k"
-        price_str = f"{data['price']:,.0f}"
-
-        avg_cost = HOLDINGS.get(ticker, {}).get("avg_cost", 0)
-        if avg_cost > 0 and data["price"] > 0:
-            gl_pct = ((data["price"] - avg_cost) / avg_cost) * 100
-            gl_str = f"{gl_pct:+.1f}%"
-        else:
-            gl_str = "--"
+        diff   = pct - target
 
         if diff >= 5:
-            action = "🔴 T"
+            action = "🔴T"
+            limit  = SELL_LIMITS.get(ticker)
+            ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff >= 2:
-            action = "⚠️ T"
+            action = "⚠T"
+            limit  = SELL_LIMITS.get(ticker)
+            ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff <= -5:
-            action = "🔴 A"
+            action = "🔴A"
+            limit  = BUY_LIMITS.get(ticker)
+            ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff <= -2:
-            action = "🟡 A"
+            action = "🟡A"
+            limit  = BUY_LIMITS.get(ticker)
+            ex_str = f"${limit:,.0f}" if limit else "—"
         else:
-            action = "✅ H"
+            action = "✅H"
+            ex_str = "—"
 
         lines.append(
-            f"{ticker:<6} {data['shares']:>5.1f} {price_str:>7} {val_str:>5} "
-            f"{pct:>4.1f} {target:>4.1f} {diff:>+5.1f} {gl_str:>7}  {action}"
+            f"{ticker:<5}  {pct:>5.1f}  {target:>5.1f}  {diff:>+5.1f}  {action}   {ex_str}"
         )
 
-    lines.append("─" * 58)
-    lines.append(f"Total stocks: ${total_stocks:,.0f}")
+    lines.append("─" * 42)
+    lines.append(f"Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}")
     lines.append("```")
-    lines.append(f"\n_🔴 >5% drift  ⚠️ 2-5% drift  ✅ On target_")
+    lines.append(
+        "_✅H=Hold ⚠T=Trim 🔴T=Trim! 🟡A=Add 🔴A=Add!_\n"
+        "_E/X = Entry (Add) or Exit (Trim) price_\n"
+        "_      Based on RSI + MA | 6-month horizon_"
+    )
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
