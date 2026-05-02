@@ -12,6 +12,7 @@ Root
 ├── requirements.txt     Python dependencies
 ├── REQUIREMENTS.md      Master feature requirements (read before adding features)
 ├── CLAUDE.md            AI instructions and project rules
+├── DOCUMENTATION.md     Full technical documentation with Mermaid diagrams
 ├── SETUP.md             Setup / deployment notes
 ├── README.md            Project overview
 ├── SYNC.md              This file — AI sync snapshot
@@ -22,7 +23,7 @@ config/
 └── settings.py          All constants, ticker lists, allocations, schedules
 
 bot/
-├── commands.py          All 12 Telegram /command handlers
+├── commands.py          All 13 Telegram /command handlers
 ├── routines.py          5 daily APScheduler routines (pre-market → weekly)
 ├── compliance.py        30-day trading restriction logic
 ├── prices.py            yfinance price fetching + technicals + limit alerts
@@ -40,7 +41,7 @@ data/
 ├── 8_trade_log.md       Every trade recorded (on GitHub)
 ├── 9_compliance.md      Active 30-day restrictions (on GitHub)
 └── json/
-    └── holdings.json    Persistent portfolio state: shares + cash (on GitHub)
+    └── holdings.json    Persistent portfolio state: shares + avg_cost + cash (on GitHub)
 
 NOTE: data/6_goal_tracker.md is referenced in code but not present locally.
 It lives on GitHub and is read via github_sync.py.
@@ -56,6 +57,7 @@ Registered in `main.py` via `CommandHandler`:
 |------------------|--------------------|------------------|
 | /start           | cmd_start          | bot/commands.py  |
 | /portfolio       | cmd_portfolio      | bot/commands.py  |
+| /holdings        | cmd_holdings       | bot/commands.py  |
 | /allocation      | cmd_allocation     | bot/commands.py  |
 | /rebalance       | cmd_rebalance      | bot/commands.py  |
 | /trade           | cmd_trade          | bot/commands.py  |
@@ -95,7 +97,10 @@ GEMINI_API_KEY          = os.getenv("GEMINI_API_KEY")  # Not used yet (V2 backlo
 # Portfolio constants
 GOAL_AMOUNT             = 1_000_000       # $1M target
 GOAL_DATE               = "2035-12-31"
-REQUIRED_CAGR           = 16.8            # ⚠️ NOTE: CLAUDE.md says 14.9% — settings.py is source of truth
+CAGR_FLOOR    = 16.8   # Minimum  — $1,008,040
+CAGR_TARGET   = 18.0   # Primary  — $1,121,288
+CAGR_STRETCH  = 20.0   # Stretch  — $1,339,246
+REQUIRED_CAGR = CAGR_TARGET  # Used in calculations
 MONTHLY_CONTRIBUTION    = 1500            # $1,500/month
 CONTRIBUTION_START      = "2026-01-01"
 CONTRIBUTION_END        = "2030-12-31"
@@ -145,27 +150,28 @@ SCHEDULE = {
 
 ## 4. CURRENT HOLDINGS
 
-From `data/json/holdings.json` (last_updated: 2026-04-30):
+From `data/json/holdings.json` (last_updated: 2026-05-02):
 
 ```json
 Cash: $17,269.00
 
 Positions:
-  MSFT:  51.08 shares  (avg_cost: 0 — not tracked yet)
-  TSM:   50.07 shares
-  VRT:   42.01 shares
-  ASML:   7.03 shares
-  MRVL:  57.00 shares
-  GOOGL: 24.25 shares
-  MPLX: 147.95 shares
-  ISRG:  17.00 shares
-  AMZN:  30.00 shares
-  CVX:   32.30 shares
-  BRK-B: 12.00 shares
-  NVDA:  27.61 shares
-  CRWD:  10.00 shares
-  SIVR:  15.00 shares
-  EME:    0.00 shares   ← Not yet purchased (exit position from watchlist)
+  MSFT:  51.083 shares  (avg_cost: 257.58)
+  TSM:   50.075 shares  (avg_cost: 358.23)
+  VRT:   42.010 shares  (avg_cost: 236.35)
+  ASML:   7.034 shares  (avg_cost: 750.31)
+  MRVL:  57.021 shares  (avg_cost:  76.52)
+  GOOGL: 24.251 shares  (avg_cost: 206.80)
+  MPLX: 147.955 shares  (avg_cost:  39.78)
+  ISRG:  17.000 shares  (avg_cost: 486.70)
+  AMZN:  30.000 shares  (avg_cost: 206.50)
+  CVX:   32.303 shares  (avg_cost: 162.60)
+  BRK-B: 12.000 shares  (avg_cost: 492.00)
+  NVDA:  27.609 shares  (avg_cost: 181.13)
+  CRWD:  10.000 shares  (avg_cost: 194.90)
+  SIVR:  15.000 shares  (avg_cost:  77.20)
+  EME:    0.000 shares  (avg_cost:   0.00)  ← Not yet purchased
+  GLD:    0.000 shares  (avg_cost:   0.00)  ← Not yet purchased
 ```
 
 Holdings state flow:
@@ -179,11 +185,11 @@ Holdings state flow:
 ## 5. RECENT CHANGES
 
 ```
-88c7404  added a new function to calculate the area of a circle  ← unrelated test commit
-386d6e2  ggg                                                     ← unclear commit message
-0355fef  added holdings.json to store current holdings of the bot
-50e3259  updated CAGR calculation in goal tracker
-c49cc94  created documentation
+fe84187  register /holdings, clean up hide mode references
+38bd1b2  tiered CAGR floor 16.8 target 18 stretch 20
+51f69fc  add /holdings command with G/L%
+fe4b7a5  remove portfolio hide, rename to E/X
+21da210  update holdings with exact Robinhood data + gain/loss column
 ```
 
 ---
@@ -193,13 +199,14 @@ c49cc94  created documentation
 These features are fully implemented and functional:
 
 - `/start` — welcome message with command list
-- `/portfolio` — live prices via yfinance, allocation table with drift indicators
+- `/portfolio` — live prices via yfinance, allocation table with drift indicators + E/X entry/exit prices
+- `/holdings` — shares, live prices, values, G/L% vs Robinhood avg cost, winners/losers summary
 - `/allocation` — current vs target % sorted by drift magnitude
 - `/rebalance` — buy/sell plan with compliance locks flagged
 - `/trade buy|sell TICKER SHARES PRICE` — logs trade, updates HOLDINGS, CASH, GitHub
 - `/compliance` — lists all active 30-day restrictions
 - `/clearance TICKER` — checks single ticker compliance
-- `/goal` — $1M progress, CAGR projections to 2035, on-track status
+- `/goal` — $1M progress, tiered CAGR projections (floor/target/stretch) to 2035, on-track status
 - `/limits` — buy/sell limit order table with distance-to-trigger
 - `/stock TICKER` — live price + RSI + 50MA/200MA + trend
 - `/thesis TICKER` — reads from 5_thesis.md on GitHub
@@ -219,8 +226,6 @@ These features are fully implemented and functional:
 | `/signals` command missing | Low | `signals.py` exists and is used by routines, but no `/signals` command registered in `main.py`. `/start` lists it in the menu. |
 | `/cagr` command missing | Low | `/start` menu lists `/cagr` but no handler exists |
 | TRADE_LOG starts empty | Medium | `TRADE_LOG = []` in memory; not loaded from GitHub on startup. Compliance checks miss past trades after restart. |
-| `avg_cost` not tracked | Low | All positions have `avg_cost: 0` — cost basis unavailable for P&L |
-| REQUIRED_CAGR mismatch | Minor | `settings.py` has 16.8%, `CLAUDE.md` documents 14.9% |
 | `data/6_goal_tracker.md` not local | Minor | File exists on GitHub but not in local repo clone |
 | `GLD` in OPTIMAL_ALLOCATIONS but not in OWNED_TICKERS | Minor | GLD has 3% target but 0 shares — creates persistent allocation gap in `/allocation` |
 | `WATCHLIST_TICKERS = ["EME"]` while EME is also owned | Minor | EME is in OWNED_TICKERS (0 shares) and WATCHLIST simultaneously |
@@ -281,6 +286,6 @@ yfinance==1.3.0
 
 **Critical rule:** Never exceed 15 positions (`MAX_POSITIONS = 15`), never bypass 30-day compliance
 
-**Test the bot:** `/portfolio`, `/goal`, `/compliance`, `/trade buy NVDA 1 208.50`
+**Test the bot:** `/portfolio`, `/holdings`, `/goal`, `/compliance`, `/trade buy NVDA 1 208.50`
 
 **Restart after changes:** `python main.py`

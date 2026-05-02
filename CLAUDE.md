@@ -99,7 +99,10 @@ kiko/
 ```python
 GOAL_AMOUNT = 1_000_000        # $1M target
 GOAL_DATE = "2035-12-31"       # Deadline
-REQUIRED_CAGR = 14.9           # Required annual return
+CAGR_FLOOR   = 16.8            # Minimum  — reaches $1M by 2035
+CAGR_TARGET  = 18.0            # Primary  — used in all calculations
+CAGR_STRETCH = 20.0            # Stretch goal
+REQUIRED_CAGR = CAGR_TARGET    # Alias used across codebase
 MONTHLY_CONTRIBUTION = 1500    # Monthly investment
 MAX_POSITIONS = 15             # Hard stock limit
 REBALANCE_TRIGGER_PCT = 5.0    # Drift threshold
