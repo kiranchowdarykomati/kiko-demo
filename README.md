@@ -3,7 +3,7 @@
 **Owner:** Personal Investment Portfolio
 **Platform:** Robinhood
 **Goal:** $1,000,000 by December 31, 2035
-**Required CAGR:** 14.9%
+**Required CAGR:** 18.0% target | 16.8% floor | 20.0% stretch
 
 ---
 
@@ -80,7 +80,7 @@ COMPLIANCE
 
 ```
 ✅ Maximum 15 stocks
-✅ Required CAGR: 14.9%
+✅ Required CAGR: 18.0% target (floor 16.8%, stretch 20.0%)
 ✅ Monthly contribution: $1,500 (Jan 2026 - Dec 2030)
 ✅ Rebalancing trigger: 5% drift
 ✅ 30-day compliance rule (per ticker, both directions)
