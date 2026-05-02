@@ -174,6 +174,73 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
 # ─────────────────────────────────────────────────────
+# /holdings
+# ─────────────────────────────────────────────────────
+
+async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Fetching live prices...")
+
+    holdings, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+
+    lines = [
+        f"💰 *KiKo Holdings — {datetime.now().strftime('%b %d, %Y')}*\n",
+        f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f}\n",
+        "```",
+        f"{'Tkr':<5}  {'Shs':>5}  {'Price':>5}  {'Val':>5}   G/L%",
+        "─" * 36,
+    ]
+
+    sorted_holdings = sorted(
+        [(t, d) for t, d in holdings.items() if d["shares"] > 0],
+        key=lambda x: x[1]["value"],
+        reverse=True
+    )
+
+    all_gl = []
+
+    for ticker, data in sorted_holdings:
+        avg_cost  = HOLDINGS.get(ticker, {}).get("avg_cost", 0)
+        price     = data["price"]
+        shares    = data["shares"]
+        val       = data["value"]
+
+        price_str = f"{price:,.0f}" if price >= 10 else f"{price:.2f}"
+        val_str   = f"{val / 1000:.1f}k"
+
+        if avg_cost > 0 and price > 0:
+            gl_pct  = ((price - avg_cost) / avg_cost) * 100
+            gl_icon = "🟢" if gl_pct >= 0 else "🔴"
+            gl_str  = f"{gl_icon}{gl_pct:+.1f}%"
+            all_gl.append((ticker, gl_pct))
+        else:
+            gl_str = "—"
+
+        lines.append(
+            f"{ticker:<5}  {shares:>5.1f}  {price_str:>5}  {val_str:>5}  {gl_str}"
+        )
+
+    lines.append("─" * 36)
+    lines.append(f"Total: ${total_stocks:,.0f}")
+    lines.append("```")
+
+    winners = [(t, p) for t, p in all_gl if p >= 0]
+    losers  = [(t, p) for t, p in all_gl if p < 0]
+    lines.append(f"\nWinners: {len(winners)} | Losers: {len(losers)}")
+
+    if all_gl:
+        best  = max(all_gl, key=lambda x: x[1])
+        worst = min(all_gl, key=lambda x: x[1])
+        lines.append(
+            f"Best: {best[0]} {best[1]:+.1f}% | Worst: {worst[0]} {worst[1]:+.1f}%"
+        )
+
+    lines.append("\n_Prices live via yfinance_")
+    lines.append("_G/L% based on avg cost from Robinhood_")
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
 # /allocation
 # ─────────────────────────────────────────────────────
 
