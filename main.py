@@ -1,8 +1,9 @@
 # main.py
 # KiKo — Entry Point
-# $1M by 2035 | Required CAGR: 14.9%
+# $1M by 2035 | Required CAGR: 18.0% target
 
 import logging
+from telegram import BotCommand
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -103,9 +104,26 @@ def setup_scheduler(app):
 # MAIN
 # ─────────────────────────────────────────────────────
 
+async def set_commands(app):
+    await app.bot.set_my_commands([
+        BotCommand("start",      "KiKo portfolio assistant"),
+        BotCommand("portfolio",  "Allocation drift + E/X prices"),
+        BotCommand("holdings",   "Shares, prices, values, G/L%"),
+        BotCommand("allocation", "Current vs target %"),
+        BotCommand("rebalance",  "What to buy or trim today"),
+        BotCommand("trade",      "Log a buy or sell trade"),
+        BotCommand("compliance", "Active 30-day restrictions"),
+        BotCommand("clearance",  "Check one ticker clearance"),
+        BotCommand("goal",       "$1M progress + CAGR"),
+        BotCommand("limits",     "Buy/sell limit orders"),
+        BotCommand("stock",      "Live price + RSI + MAs"),
+        BotCommand("thesis",     "Investment thesis for ticker"),
+        BotCommand("cash",       "Current cash balance"),
+    ])
+
 def main():
     # Build app
-    app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    app = ApplicationBuilder().token(TELEGRAM_TOKEN).post_init(set_commands).build()
 
     # Register commands
     app.add_handler(CommandHandler("start",      cmd_start))
@@ -128,7 +146,7 @@ def main():
     # Run bot
     logger.info("🚀 KiKo starting — Kiran Komati's Portfolio Assistant")
     logger.info(f"Goal: $1,000,000 by Dec 31, 2035")
-    logger.info(f"Required CAGR: 14.9%")
+    logger.info(f"Required CAGR: 18.0% target | 16.8% floor | 20.0% stretch")
 
     app.run_polling(drop_pending_updates=True)
 
