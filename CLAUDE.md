@@ -122,8 +122,8 @@ BRK-B, NVDA, CRWD, SIVR, EME
 ## Telegram Commands
 
 ```
-/portfolio       → Holdings + allocation gaps
-/portfolio hide  → Privacy mode (% only)
+/portfolio       → Allocation gaps + E/X prices
+/holdings        → Shares, prices, values, G/L%
 /allocation      → Current vs target %
 /rebalance       → What to buy/trim
 /trade           → Log a trade
@@ -141,7 +141,8 @@ BRK-B, NVDA, CRWD, SIVR, EME
 ## V1 Scope — What's Built
 
 ```
-✅ /portfolio with hide mode
+✅ /portfolio — allocation + E/X drift view
+✅ /holdings — shares, prices, G/L%
 ✅ /trade with compliance check
 ✅ /compliance and /clearance
 ✅ /goal with CAGR tracking
@@ -197,7 +198,7 @@ python main.py
 
 # Test in Telegram:
 /portfolio
-/portfolio hide
+/holdings
 /goal
 /compliance
 /trade buy NVDA 1 208.50

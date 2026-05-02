@@ -13,6 +13,7 @@ from config.settings import TELEGRAM_TOKEN, SCHEDULE
 from bot.commands import (
     cmd_start,
     cmd_portfolio,
+    cmd_holdings,
     cmd_allocation,
     cmd_rebalance,
     cmd_trade,
@@ -109,6 +110,7 @@ def main():
     # Register commands
     app.add_handler(CommandHandler("start",      cmd_start))
     app.add_handler(CommandHandler("portfolio",  cmd_portfolio))
+    app.add_handler(CommandHandler("holdings",   cmd_holdings))
     app.add_handler(CommandHandler("allocation", cmd_allocation))
     app.add_handler(CommandHandler("rebalance",  cmd_rebalance))
     app.add_handler(CommandHandler("trade",      cmd_trade))

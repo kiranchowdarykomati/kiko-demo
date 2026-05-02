@@ -376,8 +376,8 @@ flowchart TD
 
 | Command | Description |
 |---------|-------------|
-| `/portfolio` | Holdings with Shs, Price, Val, Cur%, Tgt%, Dif%, Action |
-| `/portfolio hide` | Privacy mode — % columns only, no values |
+| `/portfolio` | Allocation gaps, drift indicators, E/X entry/exit prices |
+| `/holdings` | Shares, live prices, values, G/L% vs Robinhood avg cost |
 | `/allocation` | Current vs target allocation drift |
 | `/rebalance` | Today's buy/sell recommendations |
 | `/cash` | Available cash position |

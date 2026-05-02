@@ -216,7 +216,6 @@ These features are fully implemented and functional:
 
 | Issue | Severity | Details |
 |-------|----------|---------|
-| `/portfolio hide` not implemented | Medium | CLAUDE.md lists it as working, but `cmd_portfolio` has no `context.args` check for "hide" mode |
 | `/signals` command missing | Low | `signals.py` exists and is used by routines, but no `/signals` command registered in `main.py`. `/start` lists it in the menu. |
 | `/cagr` command missing | Low | `/start` menu lists `/cagr` but no handler exists |
 | TRADE_LOG starts empty | Medium | `TRADE_LOG = []` in memory; not loaded from GitHub on startup. Compliance checks miss past trades after restart. |
