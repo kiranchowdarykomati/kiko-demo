@@ -9,7 +9,7 @@ from bot.signals import scan_signals, format_signals_message
 from bot.calculations import goal_progress, calculate_allocations
 from bot.compliance import get_all_restrictions
 from bot.github_sync import write_file, read_file
-from bot.commands import HOLDINGS, CASH, TRADE_LOG, enrich_holdings
+from bot.commands import HOLDINGS, CASH, TRADE_LOG, get_portfolio_totals
 from config.settings import (
     TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, OWNED_TICKERS,
     REQUIRED_CAGR, BUY_LIMITS, SELL_LIMITS
@@ -37,8 +37,7 @@ async def routine_pre_market():
     - Limit orders to watch today
     """
     try:
-        holdings, total_stocks = enrich_holdings()
-        total = total_stocks + CASH
+        holdings, total_stocks, total = get_portfolio_totals()
         progress = goal_progress(total)
         restrictions = get_all_restrictions(TRADE_LOG)
         prices = get_all_prices(
@@ -146,8 +145,8 @@ async def routine_midday():
     - Flag if anything needs attention before close
     """
     try:
-        holdings, total = enrich_holdings()
-        signals = scan_signals(holdings, total + CASH)
+        holdings, _, total = get_portfolio_totals()
+        signals = scan_signals(holdings, total)
 
         if signals["sell"] or signals["limit_alerts"]:
             msg = f"⚠️ *Midday Alert — {datetime.now().strftime('%H:%M ET')}*\n\n"
@@ -175,8 +174,7 @@ async def routine_end_of_day():
     - Push updated holdings to GitHub
     """
     try:
-        holdings, total_stocks = enrich_holdings()
-        total = total_stocks + CASH
+        holdings, total_stocks, total = get_portfolio_totals()
         progress = goal_progress(total)
 
         # Day changes
@@ -237,8 +235,7 @@ async def routine_weekly():
     - Next week priorities
     """
     try:
-        holdings, total_stocks = enrich_holdings()
-        total = total_stocks + CASH
+        holdings, total_stocks, total = get_portfolio_totals()
         allocs = calculate_allocations(holdings, total)
         progress = goal_progress(total)
         signals = scan_signals(holdings, total)

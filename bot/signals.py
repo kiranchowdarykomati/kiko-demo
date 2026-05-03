@@ -1,6 +1,7 @@
 # bot/signals.py
 # Buy/sell signal detection across all positions
 
+from datetime import datetime
 from bot.prices import get_technicals, get_all_prices, check_limit_alerts
 from config.settings import OWNED_TICKERS, OPTIMAL_ALLOCATIONS, SELL_LIMITS
 
@@ -125,7 +126,7 @@ def scan_signals(holdings: dict, total_value: float) -> dict:
         "sell": sell_signals,
         "watch": watch_signals,
         "limit_alerts": limit_alerts,
-        "scan_time": __import__("datetime").datetime.now().strftime("%b %d %Y %H:%M ET")
+        "scan_time": datetime.now().strftime("%b %d %Y %H:%M ET")
     }
 
 def format_signals_message(signals: dict) -> str:

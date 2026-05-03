@@ -4,6 +4,9 @@
 from datetime import datetime, timedelta
 from config.settings import ETF_TICKERS, COMPLIANCE_DAYS
 
+def is_etf(ticker: str) -> bool:
+    return ticker.upper() in {t.upper() for t in ETF_TICKERS}
+
 def check_clearance(ticker: str, trade_log: list) -> dict:
     """
     Check if a ticker is clear to trade.
@@ -11,7 +14,7 @@ def check_clearance(ticker: str, trade_log: list) -> dict:
     """
 
     # Step 1: ETF check — always exempt
-    if ticker.upper() in [t.upper() for t in ETF_TICKERS]:
+    if is_etf(ticker):
         return {
             "cleared": True,
             "message": f"✅ {ticker} is an ETF — no compliance restrictions apply",
@@ -83,7 +86,7 @@ def get_all_restrictions(trade_log: list) -> list:
         ticker = trade.get("ticker", "").upper()
         if ticker in seen_tickers:
             continue
-        if ticker in [t.upper() for t in ETF_TICKERS]:
+        if is_etf(ticker):
             continue
 
         seen_tickers.add(ticker)

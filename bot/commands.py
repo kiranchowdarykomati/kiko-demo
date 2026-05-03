@@ -8,11 +8,11 @@ from telegram.ext import ContextTypes
 
 from bot.prices import get_all_prices, get_technicals, get_day_change
 from bot.signals import scan_signals, format_signals_message
-from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date
+from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date, is_etf
 from bot.calculations import (
     calculate_allocations, goal_progress,
     project_portfolio, remaining_contributions, calculate_cagr,
-    calculate_required_cagr
+    calculate_required_cagr, get_tiered_projections
 )
 from bot.github_sync import (
     read_file, write_file, append_to_trade_log, update_compliance,
@@ -22,7 +22,7 @@ from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
     SELL_LIMITS, TIERS, TIER_NAMES, GOAL_AMOUNT,
     REQUIRED_CAGR, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
-    BASELINE_VALUE, CONTRIBUTION_START, ETF_TICKERS
+    BASELINE_VALUE, CONTRIBUTION_START
 )
 
 # ─────────────────────────────────────────────────────
@@ -81,6 +81,11 @@ def enrich_holdings():
 
     return enriched, round(total, 2)
 
+def get_portfolio_totals():
+    """Returns (holdings, total_stocks, total_with_cash) — used by all commands."""
+    holdings, total_stocks = enrich_holdings()
+    return holdings, total_stocks, total_stocks + CASH
+
 # ─────────────────────────────────────────────────────
 # /start
 # ─────────────────────────────────────────────────────
@@ -121,8 +126,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Fetching live prices...")
 
-    holdings, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    holdings, total_stocks, total = get_portfolio_totals()
 
     lines = [
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
@@ -185,8 +189,7 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Fetching live prices...")
 
-    holdings, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    holdings, total_stocks, total = get_portfolio_totals()
 
     lines = [
         f"💰 *KiKo Holdings — {datetime.now().strftime('%b %d, %Y')}*\n",
@@ -252,9 +255,8 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_allocation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Calculating allocations...")
 
-    holdings, total = enrich_holdings()
-    total_with_cash = total + CASH
-    allocs = calculate_allocations(holdings, total_with_cash)
+    holdings, _, total = get_portfolio_totals()
+    allocs = calculate_allocations(holdings, total)
 
     lines = [
         f"📊 *Allocation — {datetime.now().strftime('%b %d')}*\n",
@@ -287,9 +289,8 @@ async def cmd_allocation(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Building rebalancing plan...")
 
-    holdings, total = enrich_holdings()
-    total_with_cash = total + CASH
-    allocs = calculate_allocations(holdings, total_with_cash)
+    holdings, _, total = get_portfolio_totals()
+    allocs = calculate_allocations(holdings, total)
 
     restrictions = get_all_restrictions(TRADE_LOG)
     restricted_tickers = [r["ticker"] for r in restrictions]
@@ -400,7 +401,7 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     append_to_trade_log(log_row)
 
-    if ticker not in [t.upper() for t in ETF_TICKERS]:
+    if not is_etf(ticker):
         update_compliance(ticker, action.upper(), trade_date, unlock_date)
 
     write_json("holdings", {
@@ -413,12 +414,11 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     })
 
     # Get new portfolio value for impact
-    holdings, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    holdings, total_stocks, total = get_portfolio_totals()
     new_pct = (holdings[ticker]["value"] / total * 100) if total > 0 else 0
     target_pct = OPTIMAL_ALLOCATIONS.get(ticker, 0)
 
-    etf_note = " _(ETF — no compliance lock)_" if ticker in ETF_TICKERS else ""
+    etf_note = " _(ETF — no compliance lock)_" if is_etf(ticker) else ""
 
     msg = (
         f"✅ *Trade Logged*\n\n"
@@ -430,7 +430,7 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"{ticker}: {new_pct:.1f}% (target: {target_pct}%)\n"
         f"Cash: ${CASH:,.2f}\n\n"
         f"*Compliance:*\n"
-        f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if ticker not in ETF_TICKERS else '✅ ETF — no restriction'}\n\n"
+        f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if not is_etf(ticker) else '✅ ETF — no restriction'}\n\n"
         f"_/portfolio to see full update_"
     )
 
@@ -475,8 +475,7 @@ async def cmd_clearance(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    _, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    _, _, total = get_portfolio_totals()
 
     progress = goal_progress(total)
     contribs = remaining_contributions()
@@ -665,8 +664,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_signals(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Scanning all positions...")
 
-    holdings, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    holdings, _, total = get_portfolio_totals()
 
     signals = scan_signals(holdings, total)
     msg = format_signals_message(signals)
@@ -678,8 +676,7 @@ async def cmd_signals(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    _, total_stocks = enrich_holdings()
-    total = total_stocks + CASH
+    _, _, total = get_portfolio_totals()
 
     # Actual return since baseline
     start_dt = datetime.strptime(CONTRIBUTION_START, "%Y-%m-%d")
@@ -701,9 +698,8 @@ async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
         req_label = f"🔴 {req_cagr}% ↑  (above target {CAGR_TARGET}% — behind pace)"
 
     # 2035 projections from current value
-    proj_floor   = project_portfolio(total, cagr=CAGR_FLOOR).get(2035, 0)
-    proj_target  = project_portfolio(total, cagr=CAGR_TARGET).get(2035, 0)
-    proj_stretch = project_portfolio(total, cagr=CAGR_STRETCH).get(2035, 0)
+    _proj = get_tiered_projections(total)
+    proj_floor, proj_target, proj_stretch = _proj["floor"], _proj["target"], _proj["stretch"]
 
     contribs = remaining_contributions()
 

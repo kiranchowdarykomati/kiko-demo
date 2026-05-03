@@ -4,8 +4,8 @@
 from datetime import datetime, date
 from config.settings import (
     GOAL_AMOUNT, REQUIRED_CAGR, MONTHLY_CONTRIBUTION,
-    CONTRIBUTION_END, OPTIMAL_ALLOCATIONS,
-    REBALANCE_TRIGGER_PCT, BASELINE_VALUE
+    CONTRIBUTION_END, OPTIMAL_ALLOCATIONS, REBALANCE_TRIGGER_PCT,
+    BASELINE_VALUE, CONTRIBUTION_START, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH
 )
 
 def calculate_allocations(holdings: dict, total_value: float) -> dict:
@@ -85,7 +85,7 @@ def project_portfolio(
     current_year = datetime.now().year
     today = datetime.now()
     end_of_2026 = datetime(2026, 12, 31)
-    contribution_start = datetime.strptime("2026-01-01", "%Y-%m-%d")
+    contribution_start = datetime.strptime(CONTRIBUTION_START, "%Y-%m-%d")
 
     projections = {}
     value = current_value
@@ -137,6 +137,14 @@ def project_portfolio(
     return projections
 
 
+def get_tiered_projections(current_value: float) -> dict:
+    """Returns 2035 projected values for floor, target, and stretch CAGR tiers."""
+    return {
+        "floor":   project_portfolio(current_value, cagr=CAGR_FLOOR).get(2035, 0),
+        "target":  project_portfolio(current_value, cagr=CAGR_TARGET).get(2035, 0),
+        "stretch": project_portfolio(current_value, cagr=CAGR_STRETCH).get(2035, 0),
+    }
+
 def calculate_required_cagr(current_value: float) -> float:
     """Binary search for the CAGR needed to reach $1M by 2035 from current value."""
     lo, hi = 0.1, 80.0
@@ -180,7 +188,7 @@ def remaining_contributions() -> dict:
     """Calculate how much is left to contribute."""
     today = datetime.now()
     contribution_end = datetime.strptime(CONTRIBUTION_END, "%Y-%m-%d")
-    contribution_start = datetime.strptime("2026-01-01", "%Y-%m-%d")
+    contribution_start = datetime.strptime(CONTRIBUTION_START, "%Y-%m-%d")
 
     months_total = (
         (contribution_end.year - contribution_start.year) * 12 +
