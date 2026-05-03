@@ -7,10 +7,12 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from bot.prices import get_all_prices, get_technicals, get_day_change
+from bot.signals import scan_signals, format_signals_message
 from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date
 from bot.calculations import (
     calculate_allocations, goal_progress,
-    project_portfolio, remaining_contributions, calculate_cagr
+    project_portfolio, remaining_contributions, calculate_cagr,
+    calculate_required_cagr
 )
 from bot.github_sync import (
     read_file, write_file, append_to_trade_log, update_compliance,
@@ -20,7 +22,7 @@ from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
     SELL_LIMITS, TIERS, TIER_NAMES, GOAL_AMOUNT,
     REQUIRED_CAGR, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
-    BASELINE_VALUE, ETF_TICKERS
+    BASELINE_VALUE, CONTRIBUTION_START, ETF_TICKERS
 )
 
 # ─────────────────────────────────────────────────────
@@ -655,3 +657,71 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"_Use /rebalance to see deployment priorities_"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /signals
+# ─────────────────────────────────────────────────────
+
+async def cmd_signals(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Scanning all positions...")
+
+    holdings, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+
+    signals = scan_signals(holdings, total)
+    msg = format_signals_message(signals)
+
+    await update.message.reply_text(msg, parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /cagr
+# ─────────────────────────────────────────────────────
+
+async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _, total_stocks = enrich_holdings()
+    total = total_stocks + CASH
+
+    # Actual return since baseline
+    start_dt = datetime.strptime(CONTRIBUTION_START, "%Y-%m-%d")
+    months_elapsed = (
+        (datetime.now().year - start_dt.year) * 12
+        + (datetime.now().month - start_dt.month)
+    )
+    pct_return = ((total - BASELINE_VALUE) / BASELINE_VALUE) * 100
+    actual_cagr = calculate_cagr(BASELINE_VALUE, total, CONTRIBUTION_START)
+    sample_note = " ⚠️ <1yr" if months_elapsed < 12 else ""
+
+    # Dynamic required CAGR from today
+    req_cagr = calculate_required_cagr(total)
+    if req_cagr <= CAGR_FLOOR:
+        req_label = f"🟢 {req_cagr}% ↓  (beating floor {CAGR_FLOOR}%)"
+    elif req_cagr <= CAGR_TARGET:
+        req_label = f"🟡 {req_cagr}% ↑  (above floor, within target)"
+    else:
+        req_label = f"🔴 {req_cagr}% ↑  (above target {CAGR_TARGET}% — behind pace)"
+
+    # 2035 projections from current value
+    proj_floor   = project_portfolio(total, cagr=CAGR_FLOOR).get(2035, 0)
+    proj_target  = project_portfolio(total, cagr=CAGR_TARGET).get(2035, 0)
+    proj_stretch = project_portfolio(total, cagr=CAGR_STRETCH).get(2035, 0)
+
+    contribs = remaining_contributions()
+
+    lines = [
+        f"📈 *CAGR Tracker — {datetime.now().strftime('%b %d, %Y')}*\n",
+        f"Portfolio: *${total:,.0f}* | Baseline: ${BASELINE_VALUE:,.0f}\n",
+        "*Actual Return (since Jan 2026)*",
+        f"Raw return:  {pct_return:+.1f}% over {months_elapsed} months",
+        f"Annualized:  {actual_cagr:+.1f}%{sample_note}\n",
+        "*Required CAGR to Hit $1M by Dec 2035*",
+        req_label + "\n",
+        "*2035 Projections from Today*",
+        f"🟢 Floor   {CAGR_FLOOR}% → ${proj_floor:,.0f}",
+        f"🎯 Target  {CAGR_TARGET}% → ${proj_target:,.0f}",
+        f"🚀 Stretch {CAGR_STRETCH}% → ${proj_stretch:,.0f}\n",
+        "*Contribution Runway*",
+        f"Invested:  ${contribs['contributed_so_far']:,.0f} ({contribs['months_done']} months)",
+        f"Remaining: ${contribs['remaining_to_contribute']:,.0f} ({contribs['months_remaining']} months)",
+    ]
+
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")

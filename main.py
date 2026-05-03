@@ -25,6 +25,8 @@ from bot.commands import (
     cmd_stock,
     cmd_thesis,
     cmd_cash,
+    cmd_signals,
+    cmd_cagr,
 )
 from bot.routines import (
     routine_pre_market,
@@ -119,6 +121,8 @@ async def set_commands(app):
         BotCommand("stock",      "Live price + RSI + MAs"),
         BotCommand("thesis",     "Investment thesis for ticker"),
         BotCommand("cash",       "Current cash balance"),
+        BotCommand("signals",    "Buy/sell signal scan across all positions"),
+        BotCommand("cagr",       "CAGR tracking + required rate to hit $1M"),
     ])
 
 def main():
@@ -139,6 +143,8 @@ def main():
     app.add_handler(CommandHandler("stock",      cmd_stock))
     app.add_handler(CommandHandler("thesis",     cmd_thesis))
     app.add_handler(CommandHandler("cash",       cmd_cash))
+    app.add_handler(CommandHandler("signals",    cmd_signals))
+    app.add_handler(CommandHandler("cagr",       cmd_cagr))
 
     # Start scheduler
     setup_scheduler(app)
