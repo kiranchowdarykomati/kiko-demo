@@ -14,7 +14,7 @@ from bot.calculations import (
 )
 from bot.github_sync import (
     read_file, write_file, append_to_trade_log, update_compliance,
-    read_json, write_json
+    read_json, write_json, load_trade_log
 )
 from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
@@ -52,7 +52,8 @@ _state = read_json("holdings")
 HOLDINGS = _state.get("positions", _DEFAULT_HOLDINGS) if _state else _DEFAULT_HOLDINGS
 CASH = float(_state.get("cash", 17269.0)) if _state else 17269.0
 
-TRADE_LOG = []  # Loaded from GitHub
+_tl = load_trade_log()
+TRADE_LOG = _tl if _tl is not None else []
 
 # ─────────────────────────────────────────────────────
 # HELPER: Enrich holdings with live prices

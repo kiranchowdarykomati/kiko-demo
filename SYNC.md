@@ -1,5 +1,5 @@
 # SYNC.md — KiKo Project State Snapshot
-# Generated: 2026-05-02
+# Generated: 2026-05-02 (updated after eccfdc3)
 # Purpose: AI context sync — complete current project state
 
 ---
@@ -184,12 +184,19 @@ Holdings state flow:
 
 ## 5. RECENT CHANGES
 
+Uncommitted (working directory):
 ```
+bot/github_sync.py  — added load_trade_log(): reads+parses 8_trade_log.md into TRADE_LOG dicts
+bot/commands.py     — replaced TRADE_LOG = [] with load_trade_log() call at module init
+```
+
+Committed:
+```
+eccfdc3  add set_my_commands() for Telegram menu autocomplete
+9918b00  update README.md CAGR from 14.9% to tiered system
+e553e33  update CLAUDE.md and SYNC.md
 fe84187  register /holdings, clean up hide mode references
 38bd1b2  tiered CAGR floor 16.8 target 18 stretch 20
-51f69fc  add /holdings command with G/L%
-fe4b7a5  remove portfolio hide, rename to E/X
-21da210  update holdings with exact Robinhood data + gain/loss column
 ```
 
 ---
@@ -211,6 +218,8 @@ These features are fully implemented and functional:
 - `/stock TICKER` — live price + RSI + 50MA/200MA + trend
 - `/thesis TICKER` — reads from 5_thesis.md on GitHub
 - `/cash` — current cash balance
+- Telegram autocomplete menu — `set_my_commands()` via `post_init` in `main.py`
+- TRADE_LOG persistence — `load_trade_log()` in `github_sync.py` parses `8_trade_log.md` at startup so compliance checks survive restarts
 - Compliance engine — 30-day bidirectional rule, ETF exemption
 - Signal detection — RSI + MA + allocation drift triggers
 - 5 scheduled daily routines via APScheduler
@@ -225,7 +234,7 @@ These features are fully implemented and functional:
 |-------|----------|---------|
 | `/signals` command missing | Low | `signals.py` exists and is used by routines, but no `/signals` command registered in `main.py`. `/start` lists it in the menu. |
 | `/cagr` command missing | Low | `/start` menu lists `/cagr` but no handler exists |
-| TRADE_LOG starts empty | Medium | `TRADE_LOG = []` in memory; not loaded from GitHub on startup. Compliance checks miss past trades after restart. |
+| ~~TRADE_LOG starts empty~~ | ~~Medium~~ | Fixed: `load_trade_log()` in `github_sync.py` parses `8_trade_log.md` on startup; called at module init in `commands.py`. |
 | `data/6_goal_tracker.md` not local | Minor | File exists on GitHub but not in local repo clone |
 | `GLD` in OPTIMAL_ALLOCATIONS but not in OWNED_TICKERS | Minor | GLD has 3% target but 0 shares — creates persistent allocation gap in `/allocation` |
 | `WATCHLIST_TICKERS = ["EME"]` while EME is also owned | Minor | EME is in OWNED_TICKERS (0 shares) and WATCHLIST simultaneously |

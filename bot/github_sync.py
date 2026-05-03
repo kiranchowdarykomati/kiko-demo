@@ -138,6 +138,46 @@ def write_json(filename: str, data: dict) -> bool:
         print(f"GitHub write_json error ({filename}): {e}")
         return False
 
+def load_trade_log() -> list:
+    """Load and parse 8_trade_log.md from GitHub into TRADE_LOG dict format."""
+    trades = []
+    try:
+        content = read_file("trade_log")
+        if not content or content.startswith("Error"):
+            return []
+        for line in content.splitlines():
+            line = line.strip()
+            if not line.startswith("|"):
+                continue
+            parts = [p.strip() for p in line.split("|")]
+            # Expected: ['', date, action, ticker, shares, price, total, notes, '']
+            if len(parts) < 8:
+                continue
+            date, action, ticker = parts[1], parts[2], parts[3]
+            if action.upper() not in ("BUY", "SELL"):
+                continue
+            try:
+                datetime.strptime(date, "%Y-%m-%d")
+            except ValueError:
+                continue
+            try:
+                shares = float(parts[4])
+                price  = float(parts[5].replace("$", "").replace(",", ""))
+                total  = float(parts[6].replace("$", "").replace(",", ""))
+            except (ValueError, IndexError):
+                continue
+            trades.append({
+                "date":   date,
+                "action": action.lower(),
+                "ticker": ticker.upper(),
+                "shares": shares,
+                "price":  price,
+                "total":  total,
+            })
+    except Exception as e:
+        print(f"load_trade_log error: {e}")
+    return trades
+
 def push_all_files(updated_files: dict) -> bool:
     """Push multiple updated .md files to GitHub at once."""
     success = True
