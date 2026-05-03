@@ -112,17 +112,17 @@ TIER_NAMES = {
 # ─────────────────────────────────────────
 
 BUY_LIMITS = {
-    "NVDA":  170.00,   # 51% prob dip within 6mo | vol 33.8% | ref $198
-    "GLD":   372.00,   # 51% prob dip within 6mo | vol 27.5% | ref $423
-    "EME":   755.00,   # 51% prob dip within 6mo | vol 38.5% | ref $904
-    "GOOGL": 336.00,   # 51% prob dip within 6mo | vol 29.7% | ref $386
-    "ASML":  1192.00,  # 51% prob dip within 6mo | vol 38.6% | ref $1427
-    "CRWD":  374.00,   # 51% prob dip within 6mo | vol 42.4% | ref $456
-    "AMZN":  233.00,   # 51% prob dip within 6mo | vol 30.7% | ref $268
+    "NVDA":  159.00,   # Fib38=$177 Fib50=$165 Fib61=$153 AnalystLow=$140
+    "GLD":   395.00,   # Fib38=$418 Fib50=$395 Fib61=$371 (ETF, no PE/analyst)
+    "EME":   666.00,   # Fib38=$722 Fib50=$666 Fib61=$610 AnalystLow=$848 PE=$519
+    "GOOGL": 256.00,   # Fib38=$296 Fib50=$268 Fib61=$241 AnalystLow=$185 PE=$256
+    "ASML":  1099.00,  # Fib38=$1199 Fib50=$1099 Fib61=$999 AnalystLow=$907 PE=$1338
+    "CRWD":  399.00,   # Fib50=$454 Fib61=$429 AnalystLow=$368 PE=$278
+    "AMZN":  222.00,   # Fib38=$236 Fib50=$227 Fib61=$217 AnalystLow=$207
 }
 
 SELL_LIMITS = {
-    "TSM":   468.00,   # 51% prob rally within 6mo | vol 34.8% | ref $398
+    "TSM":   482.00,   # AnalystMean=$463 FibExt27=$469 PE=$482 AnalystHigh=$600
 }
 
 # ─────────────────────────────────────────
