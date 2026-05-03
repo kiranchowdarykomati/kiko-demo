@@ -97,9 +97,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "_$1,000,000 by December 31, 2035_\n\n"
         "Available commands:\n\n"
         "📊 *Portfolio*\n"
-        "/portfolio — Allocation gaps + E/X prices\n"
+        "/portfolio — Allocation drift + E/X prices (sorted by gap)\n"
         "/holdings — Shares, prices, values, G/L%\n"
-        "/allocation — Current vs target %\n"
         "/rebalance — What to do today\n"
         "/cash — Cash position\n\n"
         "📈 *Trading*\n"
@@ -128,6 +127,17 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     holdings, total_stocks, total = get_portfolio_totals()
 
+    # Pre-compute drift for all positions then sort by magnitude — biggest gaps first
+    rows = []
+    for ticker, data in holdings.items():
+        if data["shares"] == 0:
+            continue
+        pct    = (data["value"] / total * 100) if total > 0 else 0
+        target = OPTIMAL_ALLOCATIONS.get(ticker, 0)
+        diff   = pct - target
+        rows.append((ticker, data, pct, target, diff))
+    rows.sort(key=lambda x: -abs(x[4]))
+
     lines = [
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
         f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
@@ -136,17 +146,7 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "─" * 42,
     ]
 
-    sorted_holdings = sorted(
-        [(t, d) for t, d in holdings.items() if d["shares"] > 0],
-        key=lambda x: x[1]["value"],
-        reverse=True
-    )
-
-    for ticker, data in sorted_holdings:
-        pct    = (data["value"] / total * 100) if total > 0 else 0
-        target = OPTIMAL_ALLOCATIONS.get(ticker, 0)
-        diff   = pct - target
-
+    for ticker, data, pct, target, diff in rows:
         if diff >= 5:
             action = "🔴T"
             limit  = SELL_LIMITS.get(ticker)
@@ -176,8 +176,8 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines.append("```")
     lines.append(
         "_✅H=Hold ⚠T=Trim 🔴T=Trim! 🟡A=Add 🔴A=Add!_\n"
-        "_E/X = Entry (Add) or Exit (Trim) price_\n"
-        "_      Based on RSI + MA | 6-month horizon_"
+        "_Sorted by drift — biggest gaps first_\n"
+        "_E/X = Entry (Add) or Exit (Trim) price_"
     )
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
@@ -245,40 +245,6 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines.append("\n_Prices live via yfinance_")
     lines.append("_G/L% based on avg cost from Robinhood_")
-
-    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
-
-# ─────────────────────────────────────────────────────
-# /allocation
-# ─────────────────────────────────────────────────────
-
-async def cmd_allocation(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("⏳ Calculating allocations...")
-
-    holdings, _, total = get_portfolio_totals()
-    allocs = calculate_allocations(holdings, total)
-
-    lines = [
-        f"📊 *Allocation — {datetime.now().strftime('%b %d')}*\n",
-        "```",
-        f"{'Ticker':<7} {'Cur%':>6} {'Tgt%':>6} {'Diff':>7}  Action",
-        "─" * 50,
-    ]
-
-    for ticker, data in sorted(allocs.items(), key=lambda x: -abs(x[1]["diff"])):
-        lines.append(
-            f"{ticker:<7} {data['current_pct']:>5.1f}% "
-            f"{data['target_pct']:>5.1f}% "
-            f"{data['diff']:>+6.1f}%  "
-            f"{data['action'].replace('✅','').replace('⚠️','').replace('🔴','').strip()}"
-        )
-
-    lines.append("```")
-
-    # Summary of urgent actions
-    urgent = [t for t, d in allocs.items() if "🔴" in d["action"]]
-    if urgent:
-        lines.append(f"\n🔴 *Urgent rebalancing needed:* {', '.join(urgent)}")
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 

@@ -15,7 +15,6 @@ from bot.commands import (
     cmd_start,
     cmd_portfolio,
     cmd_holdings,
-    cmd_allocation,
     cmd_rebalance,
     cmd_trade,
     cmd_compliance,
@@ -109,9 +108,8 @@ def setup_scheduler(app):
 async def set_commands(app):
     await app.bot.set_my_commands([
         BotCommand("start",      "KiKo portfolio assistant"),
-        BotCommand("portfolio",  "Allocation drift + E/X prices"),
+        BotCommand("portfolio",  "Allocation drift + E/X prices, sorted by gap"),
         BotCommand("holdings",   "Shares, prices, values, G/L%"),
-        BotCommand("allocation", "Current vs target %"),
         BotCommand("rebalance",  "What to buy or trim today"),
         BotCommand("trade",      "Log a buy or sell trade"),
         BotCommand("compliance", "Active 30-day restrictions"),
@@ -133,7 +131,6 @@ def main():
     app.add_handler(CommandHandler("start",      cmd_start))
     app.add_handler(CommandHandler("portfolio",  cmd_portfolio))
     app.add_handler(CommandHandler("holdings",   cmd_holdings))
-    app.add_handler(CommandHandler("allocation", cmd_allocation))
     app.add_handler(CommandHandler("rebalance",  cmd_rebalance))
     app.add_handler(CommandHandler("trade",      cmd_trade))
     app.add_handler(CommandHandler("compliance", cmd_compliance))
