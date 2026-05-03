@@ -109,7 +109,7 @@ MAX_POSITION_PCT        = 20.0
 MIN_POSITION_PCT        = 1.0
 REBALANCE_TRIGGER_PCT   = 5.0             # Drift % that triggers rebalance action
 COMPLIANCE_DAYS         = 30
-BASELINE_VALUE          = 147862          # Portfolio value at contribution start
+BASELINE_VALUE          = 125000          # Portfolio value at contribution start
 
 # Tickers
 OWNED_TICKERS = [
