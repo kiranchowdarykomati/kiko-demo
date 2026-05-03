@@ -184,19 +184,12 @@ Holdings state flow:
 
 ## 5. RECENT CHANGES
 
-Uncommitted (working directory):
 ```
-bot/github_sync.py  — added load_trade_log(): reads+parses 8_trade_log.md into TRADE_LOG dicts
-bot/commands.py     — replaced TRADE_LOG = [] with load_trade_log() call at module init
-```
-
-Committed:
-```
+3f5cbfa  load TRADE_LOG from GitHub on startup to fix compliance persistence
 eccfdc3  add set_my_commands() for Telegram menu autocomplete
 9918b00  update README.md CAGR from 14.9% to tiered system
 e553e33  update CLAUDE.md and SYNC.md
 fe84187  register /holdings, clean up hide mode references
-38bd1b2  tiered CAGR floor 16.8 target 18 stretch 20
 ```
 
 ---
