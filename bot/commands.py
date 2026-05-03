@@ -6,7 +6,7 @@ from datetime import datetime
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from bot.prices import get_all_prices, get_technicals, get_day_change
+from bot.prices import get_all_prices, get_technicals, get_day_change, get_analyst_targets
 from bot.signals import scan_signals, format_signals_message
 from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date, is_etf
 from bot.calculations import (
@@ -490,37 +490,56 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    prices = get_all_prices(
-        list(BUY_LIMITS.keys()) + list(SELL_LIMITS.keys())
-    )
+    await update.message.reply_text("⏳ Fetching prices + analyst targets...")
 
-    lines = ["📋 *Limit Orders*\n", "*BUY LIMITS:*", "```",
-             f"{'Ticker':<8} {'Limit':>8} {'Current':>9} {'Distance':>10}",
-             "─" * 40]
+    all_tickers = list(BUY_LIMITS.keys()) + list(SELL_LIMITS.keys())
+    prices  = get_all_prices(all_tickers)
+    analyst = get_analyst_targets(all_tickers)
+
+    lines = [
+        "📋 *Limit Orders — GBM 51% / 6mo*\n",
+        "*BUY LIMITS* _(analyst low = sanity check)_\n```",
+        f"{'Tkr':<6} {'Limit':>7} {'Price':>7} {'Dist':>6}  {'Anlst↓':>8}",
+        "─" * 42,
+    ]
 
     for ticker, limit in BUY_LIMITS.items():
         price = prices.get(ticker, 0)
-        if price > 0:
-            dist = ((price - limit) / price) * 100
-            status = "🔥 NEAR" if dist <= 3 else ""
-            lines.append(
-                f"{ticker:<8} ${limit:>7.2f} ${price:>8.2f} {dist:>+9.1f}% {status}"
-            )
+        if price <= 0:
+            continue
+        dist   = ((price - limit) / price) * 100
+        flag   = " 🔥" if dist <= 3 else ""
+        a_low  = analyst.get(ticker, {}).get("low")
+        a_str  = f"${a_low:,.0f}" if a_low else "—"
+        lines.append(
+            f"{ticker:<6} ${limit:>6,.0f} ${price:>6,.0f} {dist:>+5.1f}%  {a_str}{flag}"
+        )
 
-    lines.append("```\n*SELL LIMITS:*\n```")
-    lines.append(f"{'Ticker':<8} {'Limit':>8} {'Current':>9} {'Distance':>10}")
-    lines.append("─" * 40)
+    lines += [
+        "```\n*SELL LIMITS* _(analyst mean = sanity check)_\n```",
+        f"{'Tkr':<6} {'Limit':>7} {'Price':>7} {'Dist':>6}  {'Anlst~':>8}",
+        "─" * 42,
+    ]
 
     for ticker, limit in SELL_LIMITS.items():
         price = prices.get(ticker, 0)
-        if price > 0:
-            dist = ((limit - price) / price) * 100
-            status = "🔥 NEAR" if dist <= 3 else ""
-            lines.append(
-                f"{ticker:<8} ${limit:>7.2f} ${price:>8.2f} {dist:>+9.1f}% {status}"
-            )
+        if price <= 0:
+            continue
+        dist   = ((limit - price) / price) * 100
+        flag   = " 🔥" if dist <= 3 else ""
+        a_mean = analyst.get(ticker, {}).get("mean")
+        a_str  = f"${a_mean:,.0f}" if a_mean else "—"
+        lines.append(
+            f"{ticker:<6} ${limit:>6,.0f} ${price:>6,.0f} {dist:>+5.1f}%  {a_str}{flag}"
+        )
 
-    lines.append("```")
+    lines += [
+        "```",
+        "_Anlst↓ = analyst low target (buy reference)_",
+        "_Anlst~ = analyst mean target (sell reference)_",
+        "_🔥 = within 3% of trigger_",
+    ]
+
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
 # ─────────────────────────────────────────────────────

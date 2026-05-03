@@ -124,6 +124,25 @@ def check_limit_alerts(prices: dict) -> list:
 
     return alerts
 
+def get_analyst_targets(tickers: list) -> dict:
+    """Fetch analyst price targets (low/mean/high) for each ticker via yfinance."""
+    targets = {}
+    for ticker in tickers:
+        try:
+            info = yf.Ticker(ticker).info
+            low  = info.get("targetLowPrice")
+            mean = info.get("targetMeanPrice")
+            high = info.get("targetHighPrice")
+            targets[ticker] = {
+                "low":  round(low,  2) if low  else None,
+                "mean": round(mean, 2) if mean else None,
+                "high": round(high, 2) if high else None,
+            }
+        except Exception:
+            targets[ticker] = {}
+    return targets
+
+
 def get_day_change(ticker: str) -> dict:
     """Get today's price change for a ticker."""
     try:
