@@ -112,17 +112,17 @@ TIER_NAMES = {
 # ─────────────────────────────────────────
 
 BUY_LIMITS = {
-    "NVDA":  169.00,   # 50% prob dip within 6mo | vol 33.8% | ref $198
-    "GLD":   371.00,   # 50% prob dip within 6mo | vol 27.5% | ref $423
-    "EME":   752.00,   # 50% prob dip within 6mo | vol 38.5% | ref $904
-    "GOOGL": 335.00,   # 50% prob dip within 6mo | vol 29.7% | ref $386
-    "ASML":  1187.00,  # 50% prob dip within 6mo | vol 38.6% | ref $1427
-    "CRWD":  372.00,   # 50% prob dip within 6mo | vol 42.4% | ref $456
-    "AMZN":  232.00,   # 50% prob dip within 6mo | vol 30.7% | ref $268
+    "NVDA":  170.00,   # 51% prob dip within 6mo | vol 33.8% | ref $198
+    "GLD":   372.00,   # 51% prob dip within 6mo | vol 27.5% | ref $423
+    "EME":   755.00,   # 51% prob dip within 6mo | vol 38.5% | ref $904
+    "GOOGL": 336.00,   # 51% prob dip within 6mo | vol 29.7% | ref $386
+    "ASML":  1192.00,  # 51% prob dip within 6mo | vol 38.6% | ref $1427
+    "CRWD":  374.00,   # 51% prob dip within 6mo | vol 42.4% | ref $456
+    "AMZN":  233.00,   # 51% prob dip within 6mo | vol 30.7% | ref $268
 }
 
 SELL_LIMITS = {
-    "TSM":   470.00,   # 50% prob rally within 6mo | vol 34.8% | ref $398
+    "TSM":   468.00,   # 51% prob rally within 6mo | vol 34.8% | ref $398
 }
 
 # ─────────────────────────────────────────
