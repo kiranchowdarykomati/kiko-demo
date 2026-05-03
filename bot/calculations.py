@@ -139,9 +139,7 @@ def project_portfolio(
 
 def calculate_required_cagr(current_value: float) -> float:
     """Binary search for the CAGR needed to reach $1M by 2035 from current value."""
-    if project_portfolio(current_value, cagr=0.0).get(2035, 0) >= GOAL_AMOUNT:
-        return 0.0
-    lo, hi = 0.0, 80.0
+    lo, hi = 0.1, 80.0
     for _ in range(60):
         mid = (lo + hi) / 2
         if project_portfolio(current_value, cagr=mid).get(2035, 0) >= GOAL_AMOUNT:
