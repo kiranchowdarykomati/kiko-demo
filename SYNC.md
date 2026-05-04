@@ -24,7 +24,7 @@ config/
 
 bot/
 ├── commands.py          All 13 Telegram /command handlers
-├── routines.py          5 daily APScheduler routines (pre-market → weekly)
+├── routines.py          5 daily + 1 quarterly APScheduler routines
 ├── compliance.py        30-day trading restriction logic
 ├── prices.py            yfinance price fetching + technicals + limit alerts
 ├── signals.py           Buy/sell signal detection across all positions
@@ -215,7 +215,7 @@ These features are fully implemented and functional:
 - TRADE_LOG persistence — `load_trade_log()` in `github_sync.py` parses `8_trade_log.md` at startup so compliance checks survive restarts
 - Compliance engine — 30-day bidirectional rule, ETF exemption
 - Signal detection — RSI + MA + allocation drift triggers
-- 5 scheduled daily routines via APScheduler
+- 5 daily + 1 quarterly scheduled routines via APScheduler
 - GitHub sync — read/write .md files + holdings.json via PyGithub
 - yfinance price fetching — single + bulk + technicals + day change
 

@@ -177,7 +177,7 @@ kiko/
 │   └── settings.py      ← All constants
 ├── bot/
 │   ├── commands.py      ← All /commands
-│   ├── routines.py      ← 5 daily schedules
+│   ├── routines.py      ← 5 daily + 1 quarterly schedules
 │   ├── prices.py        ← Live price fetching
 │   ├── compliance.py    ← 30-day rule checker
 │   ├── calculations.py  ← CAGR, allocations

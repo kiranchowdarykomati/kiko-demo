@@ -3,7 +3,8 @@
 
 import yfinance as yf
 from datetime import datetime
-from config.settings import OWNED_TICKERS, BUY_LIMITS, SELL_LIMITS
+from config.settings import OWNED_TICKERS, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS
+from bot.calculations import calculate_gbm_limits
 
 def get_price(ticker: str) -> float:
     """Get current price for a single ticker."""
@@ -90,14 +91,15 @@ def get_technicals(ticker: str) -> dict:
 
 def check_limit_alerts(prices: dict) -> list:
     """Check if any prices are near buy/sell limits. Returns alert list."""
+    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
     alerts = []
 
-    for ticker, limit in BUY_LIMITS.items():
+    for ticker, limit in buy_limits.items():
         price = prices.get(ticker, 0)
         if price == 0:
             continue
         distance_pct = ((price - limit) / price) * 100
-        if distance_pct <= 3.0:  # Within 3% of buy limit
+        if distance_pct <= 3.0:
             alerts.append({
                 "type": "BUY",
                 "ticker": ticker,
@@ -107,12 +109,12 @@ def check_limit_alerts(prices: dict) -> list:
                 "message": f"🟢 {ticker} near BUY limit ${limit} (currently ${price}, {distance_pct:.1f}% away)"
             })
 
-    for ticker, limit in SELL_LIMITS.items():
+    for ticker, limit in sell_limits.items():
         price = prices.get(ticker, 0)
         if price == 0:
             continue
         distance_pct = ((limit - price) / price) * 100
-        if distance_pct <= 3.0:  # Within 3% of sell limit
+        if distance_pct <= 3.0:
             alerts.append({
                 "type": "SELL",
                 "ticker": ticker,
@@ -162,3 +164,59 @@ def get_day_change(ticker: str) -> dict:
         }
     except Exception as e:
         return {"change": 0, "change_pct": 0, "error": str(e)}
+
+def calculate_historical_volatility(ticker: str, period: str = "2y") -> float:
+    """Calculate annualized historical volatility for a ticker.
+
+    Args:
+        ticker: Stock ticker symbol
+        period: Historical period to analyze ("1y", "2y", "5y", etc.)
+
+    Returns:
+        Annualized volatility as decimal (e.g., 0.30 for 30%)
+        Returns 0.0 if insufficient data or error
+    """
+    try:
+        import numpy as np
+
+        # Fetch historical data
+        t = yf.Ticker(ticker)
+        hist = t.history(period=period)
+
+        if hist.empty or len(hist) < 30:  # Need at least 30 days
+            return 0.0
+
+        # Calculate daily returns
+        close_prices = hist["Close"]
+        daily_returns = close_prices.pct_change().dropna()
+
+        if len(daily_returns) < 30:
+            return 0.0
+
+        # Calculate standard deviation of daily returns
+        daily_volatility = daily_returns.std()
+
+        # Annualize volatility (252 trading days per year)
+        annualized_volatility = daily_volatility * np.sqrt(252)
+
+        return round(float(annualized_volatility), 4)
+
+    except Exception as e:
+        print(f"Volatility calculation error for {ticker}: {e}")
+        return 0.0
+
+def calculate_all_volatilities(tickers: list, period: str = "2y") -> dict:
+    """Calculate historical volatilities for multiple tickers.
+
+    Args:
+        tickers: List of ticker symbols
+        period: Historical period to analyze
+
+    Returns:
+        Dictionary mapping ticker to volatility (decimal)
+    """
+    volatilities = {}
+    for ticker in tickers:
+        vol = calculate_historical_volatility(ticker, period)
+        volatilities[ticker] = vol
+    return volatilities

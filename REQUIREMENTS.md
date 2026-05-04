@@ -161,12 +161,13 @@ Framework:       Jensen Huang's AI 5-Layer Cake
 
 ### 4.7 Scheduled Routines
 ```
-✅ REQ-037: 5 daily automated routines (Mon-Fri ET):
-           Routine 1: Pre-market briefing — 8:00 AM
-           Routine 2: Market open check — 9:35 AM
-           Routine 3: Midday scan — 12:30 PM
-           Routine 4: End of day summary — 4:05 PM
+✅ REQ-037: 5 daily + 1 quarterly automated routines:
+           Routine 1: Pre-market briefing — 8:00 AM (Mon-Fri)
+           Routine 2: Market open check — 9:35 AM (Mon-Fri)
+           Routine 3: Midday scan — 12:30 PM (Mon-Fri)
+           Routine 4: End of day summary — 4:05 PM (Mon-Fri)
            Routine 5: Weekly review — Friday 4:30 PM
+           Routine 6: Quarterly sigma update — 1st of quarter 9:00 AM
 ```
 
 ### 4.8 Free-Form Chat (KEY REQUIREMENT)
@@ -443,7 +444,7 @@ data/
 bot/
 ├── main.py            Entry point + scheduler
 ├── commands.py        All /commands
-├── routines.py        5 daily auto-routines
+├── routines.py        5 daily + 1 quarterly auto-routines
 ├── prices.py          yfinance data fetching
 ├── compliance.py      30-day rule checker
 ├── calculations.py    CAGR, allocations, projections
@@ -634,7 +635,7 @@ Apr 26, 2026 — Free-form chat clarified
 ✅ All 9 .md portfolio files
 ✅ main.py (bot entry + scheduler)
 ✅ commands.py (12 commands)
-✅ routines.py (5 daily schedules)
+✅ routines.py (5 daily + 1 quarterly schedules)
 ✅ prices.py (yfinance)
 ✅ compliance.py (30-day checker)
 ✅ calculations.py (CAGR, allocations)

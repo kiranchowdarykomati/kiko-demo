@@ -1,12 +1,30 @@
 # bot/calculations.py
 # Portfolio math — allocations, CAGR, projections
 
+import math
 from datetime import datetime, date
 from config.settings import (
     GOAL_AMOUNT, REQUIRED_CAGR, MONTHLY_CONTRIBUTION,
     CONTRIBUTION_END, OPTIMAL_ALLOCATIONS, REBALANCE_TRIGGER_PCT,
-    BASELINE_VALUE, CONTRIBUTION_START, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH
+    BASELINE_VALUE, CONTRIBUTION_START, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
+    GBM_HORIZON, GBM_Z
 )
+
+def calculate_gbm_limits(prices: dict, buy_sigmas: dict, sell_sigmas: dict) -> tuple:
+    """Compute buy/sell limits from live prices using GBM 51% touch probability."""
+    sqrt_T = math.sqrt(GBM_HORIZON)
+    buy_limits = {}
+    for ticker, sigma in buy_sigmas.items():
+        price = prices.get(ticker, 0)
+        if price > 0:
+            buy_limits[ticker] = round(price * math.exp(-GBM_Z * sigma * sqrt_T), 2)
+    sell_limits = {}
+    for ticker, sigma in sell_sigmas.items():
+        price = prices.get(ticker, 0)
+        if price > 0:
+            sell_limits[ticker] = round(price * math.exp(GBM_Z * sigma * sqrt_T), 2)
+    return buy_limits, sell_limits
+
 
 def calculate_allocations(holdings: dict, total_value: float) -> dict:
     """

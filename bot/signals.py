@@ -3,7 +3,8 @@
 
 from datetime import datetime
 from bot.prices import get_technicals, get_all_prices, check_limit_alerts
-from config.settings import OWNED_TICKERS, OPTIMAL_ALLOCATIONS, SELL_LIMITS
+from config.settings import OWNED_TICKERS, OPTIMAL_ALLOCATIONS, SELL_LIMIT_SIGMAS
+from bot.calculations import calculate_gbm_limits
 
 def scan_signals(holdings: dict, total_value: float) -> dict:
     """
@@ -15,6 +16,7 @@ def scan_signals(holdings: dict, total_value: float) -> dict:
     watch_signals = []
 
     prices = get_all_prices(list(holdings.keys()))
+    _, sell_limits = calculate_gbm_limits(prices, {}, SELL_LIMIT_SIGMAS)
 
     for ticker, data in holdings.items():
         tech = get_technicals(ticker)
@@ -87,8 +89,8 @@ def scan_signals(holdings: dict, total_value: float) -> dict:
             sell_notes.append("Bearish trend")
 
         # Sell limit approaching
-        if ticker in SELL_LIMITS:
-            limit = SELL_LIMITS[ticker]
+        if ticker in sell_limits:
+            limit = sell_limits[ticker]
             distance = ((limit - price) / price) * 100
             if distance <= 3:
                 sell_triggers += 1

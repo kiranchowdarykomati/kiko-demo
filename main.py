@@ -26,6 +26,7 @@ from bot.commands import (
     cmd_cash,
     cmd_signals,
     cmd_cagr,
+    cmd_update_sigmas,
 )
 from bot.routines import (
     routine_pre_market,
@@ -33,6 +34,7 @@ from bot.routines import (
     routine_midday,
     routine_end_of_day,
     routine_weekly,
+    routine_quarterly,
 )
 
 # ─────────────────────────────────────────────────────
@@ -46,7 +48,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────
-# SCHEDULER — 5 Daily Routines
+# SCHEDULER — 5 Daily + 1 Quarterly Routines
 # ─────────────────────────────────────────────────────
 
 def setup_scheduler(app):
@@ -97,8 +99,18 @@ def setup_scheduler(app):
         id="weekly_review"
     )
 
+    # Routine 6 — Quarterly Sigma Update (1st of Q1/Q2/Q3/Q4 at 9:00 AM)
+    scheduler.add_job(
+        routine_quarterly,
+        trigger="cron",
+        month="1,4,7,10",  # Jan, Apr, Jul, Oct
+        day=1,             # 1st of month
+        hour=9, minute=0,  # 9:00 AM
+        id="quarterly_sigma_update"
+    )
+
     scheduler.start()
-    logger.info("✅ Scheduler started — 5 routines active")
+    logger.info("✅ Scheduler started — 6 routines active")
     return scheduler
 
 # ─────────────────────────────────────────────────────
@@ -142,6 +154,7 @@ def main():
     app.add_handler(CommandHandler("cash",       cmd_cash))
     app.add_handler(CommandHandler("signals",    cmd_signals))
     app.add_handler(CommandHandler("cagr",       cmd_cagr))
+    app.add_handler(CommandHandler("update_sigmas", cmd_update_sigmas))
 
     # Start scheduler
     setup_scheduler(app)

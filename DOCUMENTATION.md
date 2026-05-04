@@ -54,7 +54,7 @@ graph TB
     GitHub["🗄️ GitHub Repo Memory Layer"]
     yFinance["📈 yfinance Yahoo Finance"]
     Railway["☁️ Railway Hosting"]
-    Scheduler["⏰ APScheduler 5 Daily Routines"]
+    Scheduler["⏰ APScheduler 5 Daily + 1 Quarterly Routines"]
 
     User -->|"Sends commands /portfolio /trade"| Telegram
     Telegram -->|"Webhook/Polling"| KiKo
@@ -148,7 +148,7 @@ graph LR
         compliance["compliance.py 30-day rule checker"]
         calculations["calculations.py CAGR + Allocations"]
         signals["signals.py Buy/sell detection"]
-        routines["routines.py 5 daily schedules"]
+        routines["routines.py 5 daily + 1 quarterly schedules"]
     end
 
     subgraph "Data Layer"
@@ -180,7 +180,7 @@ graph LR
 | `compliance.py` | 30-day restriction checking |
 | `calculations.py` | CAGR, allocations, projections |
 | `signals.py` | Buy/sell signal detection |
-| `routines.py` | 5 scheduled daily tasks |
+| `routines.py` | 5 daily + 1 quarterly scheduled tasks |
 | `prices.py` | Market data via yfinance |
 | `github_sync.py` | GitHub file read/write |
 | `settings.py` | Configuration constants |
@@ -246,6 +246,7 @@ flowchart LR
     S --> R3["12:30 PM ET\n11:00 PM IST\nMidday Signal Scan"]
     S --> R4["4:05 PM ET\n2:35 AM IST\nEnd of Day Summary"]
     S --> R5["Fri 4:30 PM ET\nFri 3:00 AM IST\nWeekly Review"]
+    Q["Quarterly\nJan/Apr/Jul/Oct"] --> R6["1st 9:00 AM ET\nSigma Update"]
 ```
 
 ### Routine Details
@@ -257,6 +258,7 @@ flowchart LR
 | Midday Scan | 12:30 PM | 11:00 PM | Signal check, sell alerts |
 | End of Day | 4:05 PM | 2:35 AM | P&L summary, GitHub sync |
 | Weekly Review | Fri 4:30 PM | Fri 3:00 AM | Full scan, next week plan |
+| Quarterly Update | 1st of Qtr 9:00 AM | 1st of Qtr 7:30 PM | Recalculate volatility sigmas |
 
 ---
 
@@ -279,7 +281,7 @@ kiko-portfolio-assistant/
 │
 ├── bot/
 │   ├── commands.py          12 Telegram commands
-│   ├── routines.py          5 daily scheduled routines
+│   ├── routines.py          5 daily + 1 quarterly scheduled routines
 │   ├── compliance.py        30-day trading rule checker
 │   ├── prices.py            yfinance price fetching
 │   ├── signals.py           Buy/sell signal detection

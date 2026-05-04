@@ -108,21 +108,26 @@ TIER_NAMES = {
 }
 
 # ─────────────────────────────────────────
-# BUY LIMITS
+# GBM LIMIT PARAMETERS
+# Limit = price × exp(±GBM_Z × σ × √GBM_HORIZON)
+# GBM_Z = |Φ⁻¹(0.255)| — 51% touch probability over horizon
 # ─────────────────────────────────────────
 
-BUY_LIMITS = {
-    "NVDA":  170.00,   # GBM 51% / 6mo | σ≈60% → z=0.6588
-    "GLD":   372.00,   # GBM 51% / 6mo | σ≈14%
-    "EME":   755.00,   # GBM 51% / 6mo | σ≈35%
-    "GOOGL": 336.00,   # GBM 51% / 6mo | σ≈30%
-    "ASML":  1192.00,  # GBM 51% / 6mo | σ≈40%
-    "CRWD":  374.00,   # GBM 51% / 6mo | σ≈55%
-    "AMZN":  233.00,   # GBM 51% / 6mo | σ≈28%
+GBM_HORIZON = 0.5     # 6 months
+GBM_Z       = 0.6588  # z-score for 51% first-passage probability
+
+BUY_LIMIT_SIGMAS = {
+    "AMZN":  0.32,
+    "ASML":  0.44,
+    "CRWD":  0.48,
+    "EME":  0.40,
+    "GLD":  0.23,
+    "GOOGL":  0.30,
+    "NVDA":  0.48,
 }
 
-SELL_LIMITS = {
-    "TSM":   468.00,   # GBM 51% / 6mo | σ≈35%
+SELL_LIMIT_SIGMAS = {
+    "TSM":   0.35,
 }
 
 # ─────────────────────────────────────────
@@ -135,4 +140,5 @@ SCHEDULE = {
     "midday":       "12:30",
     "market_close": "16:05",
     "weekly":       "Friday 16:30",
+    "quarterly":    "1st Monday 09:00",  # 1st Monday of Jan, Apr, Jul, Oct
 }

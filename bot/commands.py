@@ -10,7 +10,7 @@ from bot.prices import get_all_prices, get_technicals, get_day_change, get_analy
 from bot.signals import scan_signals, format_signals_message
 from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date, is_etf
 from bot.calculations import (
-    calculate_allocations, goal_progress,
+    calculate_allocations, calculate_gbm_limits, goal_progress,
     project_portfolio, remaining_contributions, calculate_cagr,
     calculate_required_cagr, get_tiered_projections
 )
@@ -19,8 +19,8 @@ from bot.github_sync import (
     read_json, write_json, load_trade_log
 )
 from config.settings import (
-    OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMITS,
-    SELL_LIMITS, TIERS, TIER_NAMES, GOAL_AMOUNT,
+    OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMIT_SIGMAS,
+    SELL_LIMIT_SIGMAS, TIERS, TIER_NAMES, GOAL_AMOUNT,
     REQUIRED_CAGR, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
     BASELINE_VALUE, CONTRIBUTION_START
 )
@@ -127,6 +127,9 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     holdings, total_stocks, total = get_portfolio_totals()
 
+    holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
+    buy_limits, sell_limits = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+
     # Pre-compute drift for all positions then sort by magnitude — biggest gaps first
     rows = []
     for ticker, data in holdings.items():
@@ -149,19 +152,19 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for ticker, data, pct, target, diff in rows:
         if diff >= 5:
             action = "🔴T"
-            limit  = SELL_LIMITS.get(ticker)
+            limit  = sell_limits.get(ticker)
             ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff >= 2:
             action = "⚠T"
-            limit  = SELL_LIMITS.get(ticker)
+            limit  = sell_limits.get(ticker)
             ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff <= -5:
             action = "🔴A"
-            limit  = BUY_LIMITS.get(ticker)
+            limit  = buy_limits.get(ticker)
             ex_str = f"${limit:,.0f}" if limit else "—"
         elif diff <= -2:
             action = "🟡A"
-            limit  = BUY_LIMITS.get(ticker)
+            limit  = buy_limits.get(ticker)
             ex_str = f"${limit:,.0f}" if limit else "—"
         else:
             action = "✅H"
@@ -258,6 +261,9 @@ async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     holdings, _, total = get_portfolio_totals()
     allocs = calculate_allocations(holdings, total)
 
+    holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
+    buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+
     restrictions = get_all_restrictions(TRADE_LOG)
     restricted_tickers = [r["ticker"] for r in restrictions]
 
@@ -279,7 +285,7 @@ async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
         lines.append("\n*BUY / ADD:*")
         for ticker, data in sorted(buys, key=lambda x: x[1]["diff"]):
             locked = "⛔ LOCKED" if ticker in restricted_tickers else ""
-            limit = BUY_LIMITS.get(ticker, "market")
+            limit = buy_limits.get(ticker, "market")
             lines.append(
                 f"• {ticker}: {data['current_pct']}% → {data['target_pct']}% "
                 f"(add ${abs(data['dollar_diff']):,.0f}) @ ${limit} {locked}"
@@ -492,9 +498,10 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⏳ Fetching prices + analyst targets...")
 
-    all_tickers = list(BUY_LIMITS.keys()) + list(SELL_LIMITS.keys())
+    all_tickers = list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
     prices  = get_all_prices(all_tickers)
     analyst = get_analyst_targets(all_tickers)
+    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
 
     lines = [
         "📋 *Limit Orders — GBM 51% / 6mo*\n",
@@ -503,7 +510,7 @@ async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "─" * 42,
     ]
 
-    for ticker, limit in BUY_LIMITS.items():
+    for ticker, limit in buy_limits.items():
         price = prices.get(ticker, 0)
         if price <= 0:
             continue
@@ -521,7 +528,7 @@ async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "─" * 42,
     ]
 
-    for ticker, limit in SELL_LIMITS.items():
+    for ticker, limit in sell_limits.items():
         price = prices.get(ticker, 0)
         if price <= 0:
             continue
@@ -563,7 +570,8 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tier = TIERS.get(ticker, "—")
     tier_name = TIER_NAMES.get(tier, "—")
     target = OPTIMAL_ALLOCATIONS.get(ticker, "—")
-    buy_limit = BUY_LIMITS.get(ticker, "—")
+    _buy_lims, _ = calculate_gbm_limits({ticker: tech["price"]}, BUY_LIMIT_SIGMAS, {})
+    buy_limit = f"${_buy_lims[ticker]:,.2f}" if ticker in _buy_lims else "—"
 
     rsi_label = (
         "🔴 Overbought" if tech["rsi"] > 70 else
@@ -587,7 +595,7 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"*Portfolio Info:*\n"
         f"Tier: {tier} — {tier_name}\n"
         f"Target allocation: {target}%\n"
-        f"Buy limit: ${buy_limit}\n\n"
+        f"Buy limit: {buy_limit}\n\n"
         f"_/thesis {ticker} for investment thesis_"
     )
 
@@ -761,3 +769,37 @@ async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /update_sigmas
+# ─────────────────────────────────────────────────────
+
+async def cmd_update_sigmas(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Update BUY_LIMIT_SIGMAS with current historical volatilities."""
+    try:
+        # Import here to avoid circular imports
+        from update_sigmas import update_buy_limit_sigmas
+
+        await update.message.reply_text("🔄 Calculating historical volatilities...\nThis may take 1-2 minutes.", parse_mode="Markdown")
+
+        # Run the update (this will modify settings.py)
+        update_buy_limit_sigmas()
+
+        # Reload the updated sigmas
+        import importlib
+        import config.settings
+        importlib.reload(config.settings)
+        from config.settings import BUY_LIMIT_SIGMAS
+
+        # Show the updated values
+        lines = ["✅ *BUY_LIMIT_SIGMAS Updated*\n"]
+        for ticker in sorted(BUY_LIMIT_SIGMAS.keys()):
+            vol_pct = BUY_LIMIT_SIGMAS[ticker] * 100
+            lines.append(f"`{ticker}`: {vol_pct:.1f}%")
+
+        lines.append("\n*Note:* Restart bot to use new values in calculations.")
+
+        await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error updating sigmas: {str(e)}", parse_mode="Markdown")

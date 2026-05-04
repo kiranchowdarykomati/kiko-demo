@@ -45,7 +45,7 @@ kiko/
 │
 ├── bot/
 │   ├── commands.py      ← All Telegram /commands
-│   ├── routines.py      ← 5 daily scheduled routines
+│   ├── routines.py      ← 6 scheduled routines (5 daily + quarterly)
 │   ├── compliance.py    ← 30-day trading rule checker
 │   ├── prices.py        ← yfinance price fetching
 │   ├── signals.py       ← Buy/sell signal detection
@@ -94,7 +94,41 @@ kiko/
 
 ---
 
-## Key Constants (from settings.py)
+## How BUY_LIMIT_SIGMAS Are Calculated
+
+BUY_LIMIT_SIGMAS are **no longer hardcoded** — they are calculated programmatically from historical volatility:
+
+### Calculation Method
+```python
+# 1. Fetch 2 years of historical daily prices via yfinance
+# 2. Calculate daily percentage returns: r_t = (price_t / price_{t-1}) - 1
+# 3. Compute standard deviation of daily returns: σ_daily = std(r_t)
+# 4. Annualize volatility: σ_annual = σ_daily × √(252 trading days)
+```
+
+### Usage in GBM Model
+```python
+buy_limit = current_price × exp(-GBM_Z × σ_annual × √(horizon_months/12))
+# GBM_Z = 0.6588 (51% first-passage probability)
+# horizon = 0.5 years (6 months)
+```
+
+### Updating Sigmas
+- **Manual**: Run `python update_sigmas.py`
+- **Via Bot**: Send `/update_sigmas` command
+- **Automatic**: Quarterly routine (1st of Jan/Apr/Jul/Oct)
+- **Frequency**: Every 3 months or when volatility regimes change significantly
+
+### Current Values (Auto-calculated)
+```
+NVDA:  48.4%  ← High volatility growth stock
+CRWD:  47.7%  ← Cybersecurity volatility
+ASML:  44.0%  ← Semiconductor volatility
+EME:   40.5%  ← Industrial volatility
+GOOGL: 30.1%  ← Tech moderate volatility
+AMZN:  32.1%  ← E-commerce volatility
+GLD:   22.7%  ← Gold ETF low volatility
+```
 
 ```python
 GOAL_AMOUNT = 1_000_000        # $1M target
@@ -137,6 +171,7 @@ BRK-B, NVDA, CRWD, SIVR, EME
 /stock           → Price + technicals
 /thesis          → Investment thesis
 /cash            → Cash position (add/set to deposit or correct balance)
+/update_sigmas   → Recalculate BUY_LIMIT_SIGMAS from historical volatility
 ```
 
 ---
@@ -149,10 +184,12 @@ BRK-B, NVDA, CRWD, SIVR, EME
 ✅ /trade with compliance check
 ✅ /compliance and /clearance
 ✅ /goal with CAGR tracking
-✅ 5 daily scheduled routines
+✅ 5 daily + 1 quarterly scheduled routines
+✅ Quarterly sigma update routine
 ✅ GitHub .md file sync
 ✅ yfinance price fetching
 ✅ Buy/sell signal detection
+✅ BUY_LIMIT_SIGMAS calculated from historical volatility
 ```
 
 ## V1 Backlog — Do Not Build Yet
