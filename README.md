@@ -47,7 +47,7 @@ PORTFOLIO
 /portfolio     → Full holdings table
 /allocation    → Current vs target %
 /rebalance     → What to buy/trim today
-/cash          → Cash position
+/cash          → Cash position (/cash add 5000 to deposit, /cash set 12000 to correct)
 
 TRADING
 /trade         → Enter a trade

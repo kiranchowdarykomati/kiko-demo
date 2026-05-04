@@ -136,7 +136,7 @@ BRK-B, NVDA, CRWD, SIVR, EME
 /limits          → Buy/sell limit orders
 /stock           → Price + technicals
 /thesis          → Investment thesis
-/cash            → Cash position
+/cash            → Cash position (add/set to deposit or correct balance)
 ```
 
 ---

@@ -476,7 +476,7 @@ README.md              Project overview
 /limits      → Buy/sell limit orders
 /stock       → Price + technicals
 /thesis      → Investment thesis
-/cash        → Cash position
+/cash        → Cash position (/cash add <amount> to deposit, /cash set <amount> to correct)
 ```
 
 ### To Build Next
