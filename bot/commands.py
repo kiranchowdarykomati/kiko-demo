@@ -100,7 +100,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/portfolio — Allocation drift + E/X prices (sorted by gap)\n"
         "/holdings — Shares, prices, values, G/L%\n"
         "/rebalance — What to do today\n"
-        "/cash — Cash position\n\n"
+        "/cash — Cash position (add/set subcommands)\n\n"
         "📈 *Trading*\n"
         "/trade buy NVDA 10 208.50\n"
         "/trade sell TSM 26 388.00\n"
@@ -635,10 +635,65 @@ async def cmd_thesis(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    global CASH
+
+    args = context.args  # e.g. ["add", "5000"] or ["set", "12000"] or []
+
+    if not args:
+        msg = (
+            f"💵 *Cash Position*\n\n"
+            f"Available cash: *${CASH:,.2f}*\n\n"
+            f"_Use /rebalance to see deployment priorities_\n"
+            f"_Use `/cash add <amount>` to deposit funds_\n"
+            f"_Use `/cash set <amount>` to correct cash balance_"
+        )
+        await update.message.reply_text(msg, parse_mode="Markdown")
+        return
+
+    if len(args) != 2 or args[0].lower() not in ("add", "set"):
+        await update.message.reply_text(
+            "Usage:\n"
+            "`/cash` — show balance\n"
+            "`/cash add 5000` — deposit funds\n"
+            "`/cash set 12000` — correct balance",
+            parse_mode="Markdown"
+        )
+        return
+
+    try:
+        amount = float(args[1].replace(",", ""))
+    except ValueError:
+        await update.message.reply_text("❌ Invalid amount. Example: `/cash add 5000`", parse_mode="Markdown")
+        return
+
+    if amount <= 0:
+        await update.message.reply_text("❌ Amount must be positive.", parse_mode="Markdown")
+        return
+
+    subcommand = args[0].lower()
+    old_cash = CASH
+
+    if subcommand == "add":
+        CASH = round(CASH + amount, 2)
+        action_line = f"Deposited: *+${amount:,.2f}*"
+    else:  # set
+        CASH = round(amount, 2)
+        action_line = f"Adjusted from *${old_cash:,.2f}* → *${CASH:,.2f}*"
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    write_json("holdings", {
+        "last_updated": today,
+        "cash": CASH,
+        "positions": {
+            t: {"shares": d["shares"], "avg_cost": d["avg_cost"]}
+            for t, d in HOLDINGS.items()
+        }
+    })
+
     msg = (
-        f"💵 *Cash Position*\n\n"
-        f"Available cash: *${CASH:,.2f}*\n\n"
-        f"_Use /rebalance to see deployment priorities_"
+        f"✅ *Cash Updated*\n\n"
+        f"{action_line}\n"
+        f"New balance: *${CASH:,.2f}*"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
 
