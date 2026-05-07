@@ -1,5 +1,26 @@
-# bot/commands.py
-# All Telegram bot command handlers
+"""
+bot/commands.py — Telegram Command Handlers
+=============================================
+Every /command the user can send to KiKo is implemented here as an async
+handler function following the python-telegram-bot v20 pattern:
+    async def cmd_X(update: Update, context: ContextTypes.DEFAULT_TYPE)
+
+HOLDINGS STATE:
+  HOLDINGS and CASH are module-level dicts that persist for the lifetime of the
+  bot process.  They are initialized at import time from holdings.json on GitHub;
+  if GitHub is unavailable the _DEFAULT_HOLDINGS dict is used as a fallback.
+  Every /trade call mutates HOLDINGS and CASH in memory and then writes the
+  updated state back to GitHub via write_json().
+
+HELPER FUNCTIONS:
+  enrich_holdings()    — adds live prices and computed values to HOLDINGS
+  get_portfolio_totals() — returns (holdings, stock_total, total_with_cash)
+
+PRICE EFFICIENCY:
+  Commands that need prices call get_portfolio_totals() (which calls get_all_prices()
+  internally).  The 60-second cache in prices.py means that two commands fired in
+  rapid succession share the same yfinance data.
+"""
 
 import json
 from datetime import datetime
@@ -58,11 +79,43 @@ _tl = load_trade_log()
 TRADE_LOG = _tl if _tl is not None else []
 
 # ─────────────────────────────────────────────────────
+# PRIVACY MODE
+# When True, all dollar amounts and share counts in command replies
+# are replaced with "***" so you can demo the bot without revealing
+# actual portfolio values.  Toggle with /privacy.
+# ─────────────────────────────────────────────────────
+
+_privacy_mode: bool = False
+
+def _mv(value: float, fmt: str = ",.0f") -> str:
+    """Return a formatted number, or '***' when privacy mode is active.
+
+    Args:
+        value: Numeric value to format.
+        fmt:   Python format spec (default ",.0f" for dollar amounts).
+
+    Returns:
+        Formatted string, or "***" if _privacy_mode is True.
+    """
+    return "***" if _privacy_mode else format(value, fmt)
+
+# ─────────────────────────────────────────────────────
 # HELPER: Enrich holdings with live prices
 # ─────────────────────────────────────────────────────
 
 def enrich_holdings():
-    """Add live prices and values to holdings."""
+    """Attach live prices and computed dollar values to each holding.
+
+    Fetches current prices for all positions with shares > 0 via get_all_prices()
+    (which uses the 60-second cache in prices.py).  Positions with zero shares
+    (e.g., EME, GLD while being built up) are included in the returned dict
+    with price=0 and value=0 so allocation math still accounts for them.
+
+    Returns:
+        (enriched, total_stocks) where:
+          enriched      — {ticker: {"shares": float, "price": float, "value": float}}
+          total_stocks  — sum of all position values in USD
+    """
     tickers = [t for t, d in HOLDINGS.items() if d["shares"] > 0]
     prices = get_all_prices(tickers)
     enriched = {}
@@ -82,7 +135,18 @@ def enrich_holdings():
     return enriched, round(total, 2)
 
 def get_portfolio_totals():
-    """Returns (holdings, total_stocks, total_with_cash) — used by all commands."""
+    """Return enriched holdings and portfolio value totals.
+
+    Convenience wrapper used by every command and routine that needs portfolio data.
+    Calling this once per request is sufficient — the price cache prevents
+    redundant yfinance hits within the same 60-second window.
+
+    Returns:
+        (holdings, total_stocks, total_with_cash) where:
+          holdings         — {ticker: {"shares", "price", "value"}} with live prices
+          total_stocks     — sum of stock position values in USD
+          total_with_cash  — total_stocks + CASH
+    """
     holdings, total_stocks = enrich_holdings()
     return holdings, total_stocks, total_stocks + CASH
 
@@ -91,6 +155,10 @@ def get_portfolio_totals():
 # ─────────────────────────────────────────────────────
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Send the welcome message with a full command reference.
+
+    Triggered by /start.  Shows every available command grouped by category.
+    """
     msg = (
         "👋 *Hi, I'm KiKo!*\n"
         "_Kiran Komati's personal portfolio assistant_\n"
@@ -114,7 +182,9 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/clearance NVDA — Check one ticker\n\n"
         "📚 *Research*\n"
         "/thesis NVDA — Why I own it\n"
-        "/stock NVDA — Price + technicals\n"
+        "/stock NVDA — Price + technicals\n\n"
+        "🔒 *Privacy*\n"
+        "/privacy — Hide/show dollar amounts (demo mode)\n"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
 
@@ -123,6 +193,22 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Show the allocation drift view — every position sorted by how far it is from target.
+
+    Displays a code-block table with columns:
+        Tkr   Cur%  Tgt%  Dif%  Action   E/X
+    Sorted by |Dif%| descending so the positions needing most attention appear first.
+
+    Action codes:
+        🔴A = Add urgently (>5% underweight)   🟡A = Add (2-5% underweight)
+        ✅H = Hold (within ±2%)                ⚠T  = Trim (2-5% overweight)
+        🔴T = Trim urgently (>5% overweight)
+
+    E/X column shows the GBM-derived entry price (buy limit) for Add actions
+    and exit price (sell limit) for Trim actions.
+
+    Triggered by /portfolio.
+    """
     await update.message.reply_text("⏳ Fetching live prices...")
 
     holdings, total_stocks, total = get_portfolio_totals()
@@ -143,7 +229,7 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}\n",
+        f"Total: *${_mv(total)}* | Stocks: ${_mv(total_stocks)} | Cash: ${_mv(CASH)}\n",
         "```",
         f"{'Tkr':<5}  {'Cur%':>5}  {'Tgt%':>5}  {'Dif%':>5}  Action   E/X",
         "─" * 42,
@@ -175,7 +261,7 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
     lines.append("─" * 42)
-    lines.append(f"Stocks: ${total_stocks:,.0f} | Cash: ${CASH:,.0f}")
+    lines.append(f"Stocks: ${_mv(total_stocks)} | Cash: ${_mv(CASH)}")
     lines.append("```")
     lines.append(
         "_✅H=Hold ⚠T=Trim 🔴T=Trim! 🟡A=Add 🔴A=Add!_\n"
@@ -190,13 +276,21 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Show a holdings snapshot — shares, current price, market value, and unrealized G/L%.
+
+    Displays a code-block table sorted by position value (largest first).
+    G/L% is computed against the avg_cost stored in HOLDINGS (from Robinhood cost basis).
+    The footer summarizes winner/loser counts and best/worst performers.
+
+    Triggered by /holdings.
+    """
     await update.message.reply_text("⏳ Fetching live prices...")
 
     holdings, total_stocks, total = get_portfolio_totals()
 
     lines = [
         f"💰 *KiKo Holdings — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Total: *${total:,.0f}* | Stocks: ${total_stocks:,.0f}\n",
+        f"Total: *${_mv(total)}* | Stocks: ${_mv(total_stocks)}\n",
         "```",
         f"{'Tkr':<5}  {'Shs':>5}  {'Price':>5}  {'Val':>5}   G/L%",
         "─" * 36,
@@ -216,23 +310,24 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
         shares    = data["shares"]
         val       = data["value"]
 
-        price_str = f"{price:,.0f}" if price >= 10 else f"{price:.2f}"
-        val_str   = f"{val / 1000:.1f}k"
+        price_str  = f"{price:,.0f}" if price >= 10 else f"{price:.2f}"
+        shares_str = "***" if _privacy_mode else f"{shares:.1f}"
+        val_str    = "***" if _privacy_mode else f"{val / 1000:.1f}k"
 
         if avg_cost > 0 and price > 0:
             gl_pct  = ((price - avg_cost) / avg_cost) * 100
             gl_icon = "🟢" if gl_pct >= 0 else "🔴"
-            gl_str  = f"{gl_icon}{gl_pct:+.1f}%"
+            gl_str  = f"{gl_icon}***" if _privacy_mode else f"{gl_icon}{gl_pct:+.1f}%"
             all_gl.append((ticker, gl_pct))
         else:
             gl_str = "—"
 
         lines.append(
-            f"{ticker:<5}  {shares:>5.1f}  {price_str:>5}  {val_str:>5}  {gl_str}"
+            f"{ticker:<5}  {shares_str:>5}  {price_str:>5}  {val_str:>5}  {gl_str}"
         )
 
     lines.append("─" * 36)
-    lines.append(f"Total: ${total_stocks:,.0f}")
+    lines.append(f"Total: ${_mv(total_stocks)}")
     lines.append("```")
 
     winners = [(t, p) for t, p in all_gl if p >= 0]
@@ -242,9 +337,12 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if all_gl:
         best  = max(all_gl, key=lambda x: x[1])
         worst = min(all_gl, key=lambda x: x[1])
-        lines.append(
-            f"Best: {best[0]} {best[1]:+.1f}% | Worst: {worst[0]} {worst[1]:+.1f}%"
-        )
+        if _privacy_mode:
+            lines.append(f"Best: {best[0]} ***% | Worst: {worst[0]} ***%")
+        else:
+            lines.append(
+                f"Best: {best[0]} {best[1]:+.1f}% | Worst: {worst[0]} {worst[1]:+.1f}%"
+            )
 
     lines.append("\n_Prices live via yfinance_")
     lines.append("_G/L% based on avg cost from Robinhood_")
@@ -256,6 +354,16 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Generate an actionable rebalancing plan for today.
+
+    Lists positions to TRIM (>5% over target) and positions to ADD (<3% under target),
+    annotated with:
+      - Dollar amounts needed to reach target
+      - GBM buy limit (for Add candidates)
+      - Compliance lock status (⛔ LOCKED if within the 30-day window)
+
+    Triggered by /rebalance.
+    """
     await update.message.reply_text("⏳ Building rebalancing plan...")
 
     holdings, _, total = get_portfolio_totals()
@@ -275,20 +383,22 @@ async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if sells:
         lines.append("*SELL / TRIM:*")
         for ticker, data in sorted(sells, key=lambda x: -x[1]["diff"]):
-            locked = "⛔ LOCKED" if ticker in restricted_tickers else ""
+            locked   = "⛔ LOCKED" if ticker in restricted_tickers else ""
+            amt      = _mv(abs(data['dollar_diff']))
             lines.append(
                 f"• {ticker}: {data['current_pct']}% → {data['target_pct']}% "
-                f"(trim ${abs(data['dollar_diff']):,.0f}) {locked}"
+                f"(trim ${amt}) {locked}"
             )
 
     if buys:
         lines.append("\n*BUY / ADD:*")
         for ticker, data in sorted(buys, key=lambda x: x[1]["diff"]):
             locked = "⛔ LOCKED" if ticker in restricted_tickers else ""
-            limit = buy_limits.get(ticker, "market")
+            limit  = buy_limits.get(ticker, "market")
+            amt    = _mv(abs(data['dollar_diff']))
             lines.append(
                 f"• {ticker}: {data['current_pct']}% → {data['target_pct']}% "
-                f"(add ${abs(data['dollar_diff']):,.0f}) @ ${limit} {locked}"
+                f"(add ${amt}) @ ${limit} {locked}"
             )
 
     if restricted_tickers:
@@ -303,6 +413,22 @@ async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Log a buy or sell trade and update all affected state.
+
+    Usage: /trade [buy|sell] [TICKER] [SHARES] [PRICE]
+    Example: /trade buy NVDA 10 208.50
+
+    On success:
+      1. Checks compliance — blocks the trade if the ticker is within its 30-day window.
+      2. Updates HOLDINGS (share count) and CASH in memory.
+      3. Appends the trade to TRADE_LOG.
+      4. Writes a new row to 8_trade_log.md on GitHub.
+      5. Updates 9_compliance.md with the new lockout (non-ETF tickers only).
+      6. Persists updated holdings to holdings.json on GitHub.
+      7. Replies with a portfolio impact summary.
+
+    Triggered by /trade buy|sell TICKER SHARES PRICE.
+    """
     args = context.args
 
     if len(args) < 4:
@@ -395,12 +521,12 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = (
         f"✅ *Trade Logged*\n\n"
         f"Action: *{action.upper()} {ticker}*\n"
-        f"Shares: {shares}\n"
+        f"Shares: {_mv(shares, '.4g')}\n"
         f"Price: ${price:,.2f}\n"
-        f"Total: ${total_cost:,.2f}\n\n"
+        f"Total: ${_mv(total_cost, ',.2f')}\n\n"
         f"*Portfolio Impact:*\n"
         f"{ticker}: {new_pct:.1f}% (target: {target_pct}%)\n"
-        f"Cash: ${CASH:,.2f}\n\n"
+        f"Cash: ${_mv(CASH, ',.2f')}\n\n"
         f"*Compliance:*\n"
         f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if not is_etf(ticker) else '✅ ETF — no restriction'}\n\n"
         f"_/portfolio to see full update_"
@@ -413,6 +539,14 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_compliance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """List every ticker currently under a 30-day compliance restriction.
+
+    Shows the ticker, which direction was traded (BUY/SELL), the trade date,
+    the unlock date, and how many days remain.  ETFs (GLD, SIVR) are always exempt
+    and will never appear here.
+
+    Triggered by /compliance.
+    """
     restrictions = get_all_restrictions(TRADE_LOG)
 
     if not restrictions:
@@ -434,6 +568,16 @@ async def cmd_compliance(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_clearance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Check whether a specific ticker is clear to trade right now.
+
+    Usage: /clearance TICKER
+    Example: /clearance NVDA
+
+    Reports cleared/blocked status with the unlock date if blocked.
+    Delegates entirely to compliance.check_clearance().
+
+    Triggered by /clearance TICKER.
+    """
     if not context.args:
         await update.message.reply_text("Usage: /clearance TICKER\nExample: /clearance NVDA")
         return
@@ -447,6 +591,16 @@ async def cmd_clearance(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Show progress toward the $1M goal and year-by-year projections.
+
+    Displays:
+      - Current portfolio vs $1M target with percentage progress
+      - Three CAGR scenarios (floor 16.8%, target 18.0%, stretch 20.0%)
+      - Year-by-year projected values at the target CAGR
+      - Contribution runway (months/dollars done vs remaining)
+
+    Triggered by /goal.
+    """
     _, _, total = get_portfolio_totals()
 
     progress = goal_progress(total)
@@ -457,6 +611,8 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     proj_stretch = project_portfolio(total, cagr=CAGR_STRETCH)
 
     def fmt_proj(v):
+        if _privacy_mode:
+            return "***"
         if v >= 1_000_000:
             s = f"{v / 1_000_000:.2f}".rstrip('0').rstrip('.')
             return f"${s}M"
@@ -464,13 +620,13 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         "🎯 *KiKo Goal Tracker*\n",
-        f"Portfolio: *${total:,.0f}*",
+        f"Portfolio: *${_mv(total)}*",
         f"Progress: {progress['progress_pct']}% of $1,000,000",
         f"Time left: {progress['years_left']} years\n",
         "📊 *CAGR Targets*",
-        f"🟢 Floor:   {CAGR_FLOOR}% → ${proj_floor.get(2035, 0):,.0f}",
-        f"🎯 Target:  {CAGR_TARGET}% → ${proj_target.get(2035, 0):,.0f}",
-        f"🚀 Stretch: {CAGR_STRETCH}% → ${proj_stretch.get(2035, 0):,.0f}\n",
+        f"🟢 Floor:   {CAGR_FLOOR}% → {fmt_proj(proj_floor.get(2035, 0))}",
+        f"🎯 Target:  {CAGR_TARGET}% → {fmt_proj(proj_target.get(2035, 0))}",
+        f"🚀 Stretch: {CAGR_STRETCH}% → {fmt_proj(proj_stretch.get(2035, 0))}\n",
         f"📈 *Year by Year (Target {CAGR_TARGET}%)*",
     ]
 
@@ -484,8 +640,8 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines += [
         "💰 *Contributions*",
-        f"Done:      ${contribs['contributed_so_far']:,.0f} ({contribs['months_done']} months)",
-        f"Remaining: ${contribs['remaining_to_contribute']:,.0f} ({contribs['months_remaining']} months)\n",
+        f"Done:      ${_mv(contribs['contributed_so_far'])} ({contribs['months_done']} months)",
+        f"Remaining: ${_mv(contribs['remaining_to_contribute'])} ({contribs['months_remaining']} months)\n",
         f"Status: 🎯 Targeting {CAGR_TARGET}% CAGR",
     ]
 
@@ -496,6 +652,17 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Display all GBM-derived buy and sell limit prices with analyst target sanity checks.
+
+    Two sections:
+      BUY LIMITS  — tickers in BUY_LIMIT_SIGMAS; analyst low shown for comparison
+      SELL LIMITS — tickers in SELL_LIMIT_SIGMAS; analyst mean shown for comparison
+
+    Distance column (Dist) shows how far the current price is from the limit.
+    🔥 flag appears when within 3% — the alert threshold used by check_limit_alerts().
+
+    Triggered by /limits.
+    """
     await update.message.reply_text("⏳ Fetching prices + analyst targets...")
 
     all_tickers = list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
@@ -554,6 +721,20 @@ async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Fetch live price and technical indicators for any ticker.
+
+    Usage: /stock TICKER
+    Example: /stock NVDA
+
+    Displays:
+      - Current price and today's % change
+      - RSI(14) with overbought (>70) / oversold (<30) / neutral label
+      - 50-day and 200-day moving averages with above/below status
+      - Overall trend (Bullish / Bearish / Mixed)
+      - Portfolio metadata: tier, target allocation, GBM buy limit
+
+    Triggered by /stock TICKER.
+    """
     if not context.args:
         await update.message.reply_text("Usage: /stock TICKER\nExample: /stock NVDA")
         return
@@ -606,6 +787,17 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_thesis(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Retrieve the investment thesis for a ticker from 5_thesis.md on GitHub.
+
+    Usage: /thesis TICKER
+    Example: /thesis NVDA
+
+    Searches the thesis file for a "### TICKER" section header and returns up to
+    40 lines from that section.  Each ticker in the portfolio has a dedicated
+    section in 5_thesis.md explaining why it is held and what the exit thesis is.
+
+    Triggered by /thesis TICKER.
+    """
     if not context.args:
         await update.message.reply_text("Usage: /thesis TICKER\nExample: /thesis NVDA")
         return
@@ -643,6 +835,21 @@ async def cmd_thesis(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """View or update the current cash balance.
+
+    Three sub-commands:
+        /cash            — show current balance
+        /cash add 5000   — deposit $5,000 (adds to existing balance)
+        /cash set 12000  — correct the balance to exactly $12,000
+
+    The "add" subcommand is used for monthly contributions ($1,500/month).
+    The "set" subcommand is used when the balance drifts due to dividends,
+    interest, or a manual correction.
+
+    All changes are persisted to holdings.json on GitHub.
+
+    Triggered by /cash [add|set] [amount].
+    """
     global CASH
 
     args = context.args  # e.g. ["add", "5000"] or ["set", "12000"] or []
@@ -650,7 +857,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not args:
         msg = (
             f"💵 *Cash Position*\n\n"
-            f"Available cash: *${CASH:,.2f}*\n\n"
+            f"Available cash: *${_mv(CASH, ',.2f')}*\n\n"
             f"_Use /rebalance to see deployment priorities_\n"
             f"_Use `/cash add <amount>` to deposit funds_\n"
             f"_Use `/cash set <amount>` to correct cash balance_"
@@ -683,10 +890,10 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if subcommand == "add":
         CASH = round(CASH + amount, 2)
-        action_line = f"Deposited: *+${amount:,.2f}*"
+        action_line = f"Deposited: *+${_mv(amount, ',.2f')}*"
     else:  # set
         CASH = round(amount, 2)
-        action_line = f"Adjusted from *${old_cash:,.2f}* → *${CASH:,.2f}*"
+        action_line = f"Adjusted from *${_mv(old_cash, ',.2f')}* → *${_mv(CASH, ',.2f')}*"
 
     today = datetime.now().strftime("%Y-%m-%d")
     write_json("holdings", {
@@ -701,7 +908,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = (
         f"✅ *Cash Updated*\n\n"
         f"{action_line}\n"
-        f"New balance: *${CASH:,.2f}*"
+        f"New balance: *${_mv(CASH, ',.2f')}*"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
 
@@ -710,6 +917,14 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_signals(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Run a full signal scan across all active positions and display results.
+
+    Delegates to signals.scan_signals() which scores each position against
+    multi-factor buy/sell criteria.  Results are formatted by format_signals_message()
+    and include limit alerts, sell signals, buy signals, and watch list.
+
+    Triggered by /signals.
+    """
     await update.message.reply_text("⏳ Scanning all positions...")
 
     holdings, _, total = get_portfolio_totals()
@@ -724,6 +939,20 @@ async def cmd_signals(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ─────────────────────────────────────────────────────
 
 async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Display the CAGR dashboard — actual performance vs required rate.
+
+    Shows:
+      - Actual annualized return since Jan 1, 2026 baseline
+      - Required CAGR to hit $1M by Dec 2035 from today's value
+      - 2035 projections at floor / target / stretch rates
+      - Contribution runway
+
+    Note: If less than 12 months have elapsed since the baseline date, the
+    annualized CAGR figure is flagged with ⚠️ <1yr because short periods
+    produce highly volatile annualized numbers.
+
+    Triggered by /cagr.
+    """
     _, _, total = get_portfolio_totals()
 
     # Actual return since baseline
@@ -753,19 +982,19 @@ async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         f"📈 *CAGR Tracker — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Portfolio: *${total:,.0f}* | Baseline: ${BASELINE_VALUE:,.0f}\n",
+        f"Portfolio: *${_mv(total)}* | Baseline: ${_mv(BASELINE_VALUE)}\n",
         "*Actual Return (since Jan 2026)*",
         f"Raw return:  {pct_return:+.1f}% over {months_elapsed} months",
         f"Annualized:  {actual_cagr:+.1f}%{sample_note}\n",
         "*Required CAGR to Hit $1M by Dec 2035*",
         req_label + "\n",
         "*2035 Projections from Today*",
-        f"🟢 Floor   {CAGR_FLOOR}% → ${proj_floor:,.0f}",
-        f"🎯 Target  {CAGR_TARGET}% → ${proj_target:,.0f}",
-        f"🚀 Stretch {CAGR_STRETCH}% → ${proj_stretch:,.0f}\n",
+        f"🟢 Floor   {CAGR_FLOOR}% → ${_mv(proj_floor)}",
+        f"🎯 Target  {CAGR_TARGET}% → ${_mv(proj_target)}",
+        f"🚀 Stretch {CAGR_STRETCH}% → ${_mv(proj_stretch)}\n",
         "*Contribution Runway*",
-        f"Invested:  ${contribs['contributed_so_far']:,.0f} ({contribs['months_done']} months)",
-        f"Remaining: ${contribs['remaining_to_contribute']:,.0f} ({contribs['months_remaining']} months)",
+        f"Invested:  ${_mv(contribs['contributed_so_far'])} ({contribs['months_done']} months)",
+        f"Remaining: ${_mv(contribs['remaining_to_contribute'])} ({contribs['months_remaining']} months)",
     ]
 
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
@@ -774,8 +1003,75 @@ async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # /update_sigmas
 # ─────────────────────────────────────────────────────
 
+async def cmd_privacy(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Toggle privacy mode — hides all dollar amounts and share counts.
+
+    Usage:
+        /privacy        — toggle on/off
+        /privacy on     — enable explicitly
+        /privacy off    — disable explicitly
+
+    When ON:  every dollar amount and share count in bot replies shows as ***.
+              Percentages, prices (public market data), and allocation targets
+              are still visible — enough to demonstrate how the bot works.
+    When OFF: all real values are shown (default).
+
+    State is in-memory only — restarting the bot resets to OFF.
+    """
+    global _privacy_mode
+
+    args = context.args
+    if args:
+        if args[0].lower() == "on":
+            _privacy_mode = True
+        elif args[0].lower() == "off":
+            _privacy_mode = False
+        else:
+            await update.message.reply_text(
+                "Usage: `/privacy` to toggle, or `/privacy on|off`",
+                parse_mode="Markdown"
+            )
+            return
+    else:
+        _privacy_mode = not _privacy_mode
+
+    if _privacy_mode:
+        status = "🔒 *Privacy Mode: ON*"
+        detail = (
+            "Dollar amounts and share counts are now hidden.\n\n"
+            "What's visible: allocation %, drift %, stock prices, GBM limits, signals.\n"
+            "What's hidden:  portfolio value, position sizes, cash, cost basis, projections."
+        )
+    else:
+        status = "🔓 *Privacy Mode: OFF*"
+        detail = "All real values are now visible."
+
+    await update.message.reply_text(
+        f"{status}\n\n{detail}\n\n_Use /privacy to toggle_",
+        parse_mode="Markdown"
+    )
+
+
 async def cmd_update_sigmas(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Update BUY_LIMIT_SIGMAS with current historical volatilities."""
+    """Recalculate BUY_LIMIT_SIGMAS from 2 years of historical price data.
+
+    Calls update_sigmas.update_buy_limit_sigmas() which:
+      1. Fetches 2 years of daily prices for every ticker in BUY_LIMIT_SIGMAS.
+      2. Computes annualized historical volatility (σ = daily_std × √252).
+      3. Rewrites the BUY_LIMIT_SIGMAS block in config/settings.py.
+
+    After writing, the module is hot-reloaded via importlib so the updated
+    sigmas take effect without restarting the bot.  The reply shows every ticker's
+    new sigma percentage.
+
+    Note: Requires a bot restart for the new values to propagate to all
+    already-imported modules (importlib.reload only updates the reloaded module's
+    namespace, not references cached in other modules).
+
+    This is also called automatically by routine_quarterly() on the 1st of each quarter.
+
+    Triggered by /update_sigmas.
+    """
     try:
         # Import here to avoid circular imports
         from update_sigmas import update_buy_limit_sigmas

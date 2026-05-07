@@ -1,16 +1,18 @@
 # CLAUDE.md
 # KiKo — Kiran Komati's Portfolio Assistant
-# Read this before making ANY changes
+# Read this entire file before making ANY changes
 
 ---
 
 ## What Is This Project?
 
-KiKo is a personal Telegram portfolio management bot
-built for Kiran Komati to track a $1,000,000 investment
-goal by December 31, 2035.
+KiKo is a personal Telegram portfolio management bot built for Kiran Komati.
 
-Full requirements are in REQUIREMENTS.md — read it first.
+**Goal:** Grow a portfolio to **$1,000,000 by December 31, 2035**
+**Target CAGR:** 18.0% (floor: 16.8%, stretch: 20.0%)
+**Monthly contributions:** $1,500/month from Jan 2026 through Dec 2030
+
+Full requirements are in `REQUIREMENTS.md` — read it before adding any new features.
 
 ---
 
@@ -20,11 +22,14 @@ Full requirements are in REQUIREMENTS.md — read it first.
 # Install dependencies
 pip install -r requirements.txt
 
-# Run the bot
+# Run the bot (foreground)
 python main.py
 
-# Run in background
+# Run in background (keeps running after terminal closes)
 nohup python main.py &
+
+# Recalculate volatility sigmas manually
+python update_sigmas.py
 ```
 
 ---
@@ -33,35 +38,38 @@ nohup python main.py &
 
 ```
 kiko/
-├── main.py              ← Bot entry point + scheduler
-├── requirements.txt     ← Dependencies
+├── main.py              ← Bot entry point + APScheduler cron jobs
+├── update_sigmas.py     ← Standalone sigma recalculation script (also importable)
+├── requirements.txt     ← Python dependencies
 ├── REQUIREMENTS.md      ← Master requirements (READ FIRST)
 ├── CLAUDE.md            ← This file
 ├── .env                 ← Secrets (NEVER touch or read)
 ├── .gitignore           ← Protects .env
 │
 ├── config/
-│   └── settings.py      ← Constants + reads from .env
+│   └── settings.py      ← All constants, targets, ticker lists, and sigma values
 │
 ├── bot/
-│   ├── commands.py      ← All Telegram /commands
-│   ├── routines.py      ← 6 scheduled routines (5 daily + quarterly)
-│   ├── compliance.py    ← 30-day trading rule checker
-│   ├── prices.py        ← yfinance price fetching
-│   ├── signals.py       ← Buy/sell signal detection
-│   ├── calculations.py  ← CAGR, allocations, projections
-│   └── github_sync.py   ← Read/write GitHub .md files
+│   ├── commands.py      ← All Telegram /command handlers + HOLDINGS/CASH state
+│   ├── routines.py      ← 6 scheduled routines (5 daily + 1 quarterly)
+│   ├── compliance.py    ← 30-day trading restriction enforcement
+│   ├── prices.py        ← yfinance price fetching + 60s per-ticker cache
+│   ├── signals.py       ← Multi-factor buy/sell signal detection
+│   ├── calculations.py  ← GBM limits, CAGR, projections, allocations (pure math)
+│   └── github_sync.py   ← Read/write Markdown and JSON files on GitHub
 │
-└── data/
-    ├── 1_holdings.md    ← Current positions
+└── data/                ← Stored in GitHub repo, never edited directly
+    ├── 1_holdings.md    ← Current positions (human-readable)
     ├── 2_allocations.md ← Current vs target %
-    ├── 3_buy_limits.md  ← Limit order targets
-    ├── 4_sell_rules.md  ← Exit rules
-    ├── 5_thesis.md      ← Why each stock is owned
-    ├── 6_goal_tracker.md← $1M progress
-    ├── 7_watchlist.md   ← Stocks being tracked
-    ├── 8_trade_log.md   ← Every trade recorded
-    └── 9_compliance.md  ← 30-day restrictions
+    ├── 3_buy_limits.md  ← GBM-derived buy limit orders
+    ├── 4_sell_rules.md  ← Exit criteria per position
+    ├── 5_thesis.md      ← Investment thesis for each ticker
+    ├── 6_goal_tracker.md← $1M progress log
+    ├── 7_watchlist.md   ← Tickers under observation
+    ├── 8_trade_log.md   ← Every trade ever logged (Markdown table)
+    ├── 9_compliance.md  ← Active and historical 30-day restrictions
+    └── json/
+        └── holdings.json← Machine-readable holdings (shares, avg_cost, cash)
 ```
 
 ---
@@ -70,162 +78,244 @@ kiko/
 
 ```
 1. NEVER read, edit, or expose .env
-   Credentials live there — hands off
+   Credentials live there — hands off completely
 
 2. NEVER hardcode credentials
    All secrets come from .env via os.getenv()
 
 3. NEVER add more than 15 stocks
-   MAX_POSITIONS = 15 is a hard limit
+   MAX_POSITIONS = 15 is a hard limit enforced in settings.py
 
 4. NEVER remove compliance checks
-   30-day rule is a legal requirement
-   ETFs (GLD, SIVR) are exempt
+   The 30-day rule is enforced in bot/compliance.py
+   ETFs (GLD, SIVR) are the only exempt tickers
 
 5. ALWAYS read REQUIREMENTS.md
-   before adding new features
+   before adding any new feature or command
 
 6. NEVER modify data/*.md files directly
-   These are updated by github_sync.py
+   They live on GitHub and are updated only via github_sync.py
 
 7. ALWAYS keep .env in .gitignore
-   It must never go to GitHub
+   It must never be committed or pushed to GitHub
 ```
 
 ---
 
-## How BUY_LIMIT_SIGMAS Are Calculated
+## Module Responsibilities
 
-BUY_LIMIT_SIGMAS are **no longer hardcoded** — they are calculated programmatically from historical volatility:
+| Module | Responsibility | Imports |
+|--------|---------------|---------|
+| `config/settings.py` | All constants and parameters | os, dotenv |
+| `bot/calculations.py` | Pure math — GBM limits, CAGR, projections | settings |
+| `bot/prices.py` | yfinance fetching, 60s cache, technicals | calculations, settings |
+| `bot/compliance.py` | 30-day rule enforcement | settings |
+| `bot/signals.py` | Multi-factor buy/sell signal scoring | prices, calculations, settings |
+| `bot/github_sync.py` | GitHub API read/write for .md and .json files | settings |
+| `bot/commands.py` | All /command handlers; holds HOLDINGS/CASH state | all of the above |
+| `bot/routines.py` | Scheduled routines; uses commands state | prices, signals, calculations, compliance, github_sync, commands |
+| `update_sigmas.py` | Volatility recalculation; rewrites settings.py | prices, settings |
+| `main.py` | Bot startup, handler registration, scheduler wiring | commands, routines, settings |
 
-### Calculation Method
-```python
-# 1. Fetch 2 years of historical daily prices via yfinance
-# 2. Calculate daily percentage returns: r_t = (price_t / price_{t-1}) - 1
-# 3. Compute standard deviation of daily returns: σ_daily = std(r_t)
-# 4. Annualize volatility: σ_annual = σ_daily × √(252 trading days)
+**Dependency rule:** `calculations.py` has no bot dependencies (pure math).
+`prices.py` imports only `calculations` and `settings`.  Nothing in the data
+layer imports from `commands.py` except `routines.py` (for HOLDINGS/CASH/TRADE_LOG).
+
+---
+
+## Price Caching
+
+`bot/prices.py` maintains a **per-ticker 60-second cache** (`_ticker_cache`).
+
+- `get_all_prices(["NVDA", "GOOGL"])` fetches from yfinance and caches both.
+- A second call within 60 seconds returns cached values without a network hit.
+- Overlapping sets benefit: if `/portfolio` and `/rebalance` fire within 60s, prices
+  are fetched only once.
+- The cache is process-scoped (module-level dict) and not thread-safe, which is
+  fine because the bot runs on a single asyncio event loop.
+
+---
+
+## GBM Limit Model
+
+Buy and sell limits use the Geometric Brownian Motion first-passage-time formula:
+
+```
+buy_limit  = current_price × exp(-GBM_Z × σ × √T)
+sell_limit = current_price × exp(+GBM_Z × σ × √T)
+
+Where:
+  σ (sigma) = annualized historical volatility (from BUY/SELL_LIMIT_SIGMAS)
+  T         = GBM_HORIZON = 0.5 years (6 months)
+  GBM_Z     = 0.6588  — z-score for 51% first-passage probability
+              derived as |Φ⁻¹(1 − 0.51)| ≈ |Φ⁻¹(0.49)|
 ```
 
-### Usage in GBM Model
-```python
-buy_limit = current_price × exp(-GBM_Z × σ_annual × √(horizon_months/12))
-# GBM_Z = 0.6588 (51% first-passage probability)
-# horizon = 0.5 years (6 months)
-```
+**Interpretation:** There is a 51% probability the stock touches the computed
+limit at least once within the next 6 months.
 
 ### Updating Sigmas
-- **Manual**: Run `python update_sigmas.py`
-- **Via Bot**: Send `/update_sigmas` command
-- **Automatic**: Quarterly routine (1st of Jan/Apr/Jul/Oct)
-- **Frequency**: Every 3 months or when volatility regimes change significantly
 
-### Current Values (Auto-calculated)
-```
-NVDA:  48.4%  ← High volatility growth stock
-CRWD:  47.7%  ← Cybersecurity volatility
-ASML:  44.0%  ← Semiconductor volatility
-EME:   40.5%  ← Industrial volatility
-GOOGL: 30.1%  ← Tech moderate volatility
-AMZN:  32.1%  ← E-commerce volatility
-GLD:   22.7%  ← Gold ETF low volatility
-```
+Sigmas are recalculated from 2 years of daily price history via `update_sigmas.py`.
+The update rewrites the `BUY_LIMIT_SIGMAS` block in `config/settings.py` in-place.
 
-```python
-GOAL_AMOUNT = 1_000_000        # $1M target
-GOAL_DATE = "2035-12-31"       # Deadline
-CAGR_FLOOR   = 16.8            # Minimum  — reaches $1M by 2035
-CAGR_TARGET  = 18.0            # Primary  — used in all calculations
-CAGR_STRETCH = 20.0            # Stretch goal
-REQUIRED_CAGR = CAGR_TARGET    # Alias used across codebase
-MONTHLY_CONTRIBUTION = 1500    # Monthly investment
-MAX_POSITIONS = 15             # Hard stock limit
-REBALANCE_TRIGGER_PCT = 5.0    # Drift threshold
-COMPLIANCE_DAYS = 30           # Trading restriction days
-ETF_TICKERS = ["GLD", "SIVR"] # Exempt from compliance
+| Method | When |
+|--------|------|
+| `python update_sigmas.py` | Manual (from terminal) |
+| `/update_sigmas` in Telegram | On-demand via bot |
+| `routine_quarterly()` | Automatically on Jan 1, Apr 1, Jul 1, Oct 1 |
+
+### Current Sigma Values
+
+```
+NVDA:  48%  ← High volatility growth stock
+CRWD:  48%  ← Cybersecurity volatility
+ASML:  44%  ← Semiconductor equipment
+EME:   40%  ← Industrial services
+AMZN:  32%  ← E-commerce / cloud
+GOOGL: 30%  ← Search / ads
+GLD:   23%  ← Gold ETF (lowest)
+TSM:   35%  ← SELL limit only
 ```
 
 ---
 
-## Current Holdings (15 stocks)
+## Scheduled Routines
 
-```
-MSFT, TSM, VRT, ASML, MRVL,
-GOOGL, MPLX, ISRG, AMZN, CVX,
-BRK-B, NVDA, CRWD, SIVR, EME
-```
+All times are US Eastern (America/New_York).  APScheduler handles DST automatically.
 
----
-
-## Telegram Commands
-
-```
-/portfolio       → Allocation gaps + E/X prices
-/holdings        → Shares, prices, values, G/L%
-/allocation      → Current vs target %
-/rebalance       → What to buy/trim
-/trade           → Log a trade
-/compliance      → Active restrictions
-/clearance       → Check one ticker
-/goal            → $1M progress
-/limits          → Buy/sell limit orders
-/stock           → Price + technicals
-/thesis          → Investment thesis
-/cash            → Cash position (add/set to deposit or correct balance)
-/update_sigmas   → Recalculate BUY_LIMIT_SIGMAS from historical volatility
-```
+| ID | Function | Schedule | Content |
+|----|----------|----------|---------|
+| `pre_market` | `routine_pre_market` | Mon–Fri 08:00 | Portfolio value, compliance locks, limit alerts, buy limits focus list |
+| `market_open` | `routine_market_open` | Mon–Fri 09:35 | Positions with \|change\| ≥ 2%, limit alerts |
+| `midday` | `routine_midday` | Mon–Fri 12:30 | Signal scan; sends alert only if sell signals or limit alerts exist |
+| `end_of_day` | `routine_end_of_day` | Mon–Fri 16:05 | Day P&L, top 3 gainers, bottom 2 laggards, GitHub sync |
+| `weekly_review` | `routine_weekly` | Friday 16:30 | Full allocation drift, signal summary, next-week priorities |
+| `quarterly_sigma_update` | `routine_quarterly` | Jan/Apr/Jul/Oct 1st 09:00 | Sigma recalibration + change notification |
 
 ---
 
-## V1 Scope — What's Built
+## Signal Detection Logic
 
-```
-✅ /portfolio — allocation + E/X drift view
-✅ /holdings — shares, prices, G/L%
-✅ /trade with compliance check
-✅ /compliance and /clearance
-✅ /goal with CAGR tracking
-✅ 5 daily + 1 quarterly scheduled routines
-✅ Quarterly sigma update routine
-✅ GitHub .md file sync
-✅ yfinance price fetching
-✅ Buy/sell signal detection
-✅ BUY_LIMIT_SIGMAS calculated from historical volatility
-```
+`bot/signals.py` scores each holding against independent criteria.
+A position needs **2+ triggers** to generate a BUY or SELL signal (reduces noise).
 
-## V1 Backlog — Do Not Build Yet
+**BUY triggers (+1 each):**
+1. RSI ≤ 45 (momentum cooling)
+2. Price within 5% of 200-day MA (support zone)
+3. Underweight by ≥ 5% (allocation urgency)
+4. Bullish trend AND RSI < 60 (trend intact, not overbought)
 
-```
-❌ Gemini AI integration (research.py)
-❌ Free-form chat handler
-❌ Chart images
-❌ /signals command
-❌ holdings.json persistent state
-❌ Multi-user support
-```
+**SELL triggers (+1 each):**
+1. Below 200-day MA (uptrend broken)
+2. RSI < 38 (momentum deteriorating)
+3. Overweight by ≥ 5% (trim candidate)
+4. Bearish trend (both MAs declining)
+5. Within 3% of GBM sell limit
+
+**WATCH:** Below 50MA, OR RSI < 45, OR overweight ≥ 3% (no full signal)
 
 ---
 
 ## Compliance Rule
 
 ```
-Per ticker, both directions:
-BUY today → cannot SELL for 30 days
-SELL today → cannot BUY for 30 days
+Per ticker — applies to both trade directions:
+  BUY  today → cannot SELL for 30 calendar days
+  SELL today → cannot BUY  for 30 calendar days
 
-ETFs exempt: GLD, SIVR
-Other tickers: completely unaffected
+ETF exemption: GLD and SIVR are always exempt (can trade freely)
 ```
+
+- Enforced in `bot/compliance.py`
+- `/trade` calls `check_clearance()` before executing; blocks non-compliant trades
+- `/compliance` lists all active locks
+- `/clearance TICKER` checks a single ticker
+- `get_all_restrictions()` returns only tickers with `days_left > 0`
+
+---
+
+## Holdings State
+
+`HOLDINGS` and `CASH` are module-level variables in `bot/commands.py`.
+They are loaded at bot startup from `holdings.json` on GitHub.
+If GitHub is unavailable, `_DEFAULT_HOLDINGS` is used as a fallback.
+
+Every `/trade` call:
+1. Validates compliance
+2. Mutates `HOLDINGS[ticker]["shares"]` and `CASH` in memory
+3. Appends to `TRADE_LOG` in memory
+4. Writes to `8_trade_log.md` and `9_compliance.md` on GitHub
+5. Persists the updated `HOLDINGS` and `CASH` to `holdings.json` on GitHub
 
 ---
 
 ## Tier System
 
 ```
-Tier 1 Core:     MSFT(13%) GOOGL(11%) ASML(10%) TSM(8%)
-Tier 2 Core:     NVDA(8%)
-Tier 3 Growth:   AMZN(7%) ISRG(6%) VRT(6%) EME(5%) CRWD(5%) MRVL(4%)
-Tier 4 Hedge:    BRK-B(4%) CVX(4%) MPLX(3%) GLD(3%)
-EXIT:            SIVR(0%)
+Tier 1 Core (reasonable valuation):   MSFT(13%)  GOOGL(11%)  ASML(10%)  TSM(8%)
+Tier 2 Core (stretched valuation):    NVDA(8%)
+Tier 3 Growth + Catalyst:             AMZN(7%)  ISRG(6%)  VRT(6%)  EME(5%)  CRWD(5%)  MRVL(4%)
+Tier 4 Defensive / Hedge:             BRK-B(4%)  CVX(4%)  MPLX(3%)  GLD(3%)
+EXIT:                                  SIVR(0%)  ← being wound down
+```
+
+---
+
+## Telegram Commands Reference
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Welcome message + full command list |
+| `/portfolio` | Allocation drift table sorted by gap; shows E/X (entry/exit) prices |
+| `/holdings` | Shares, live price, market value, unrealized G/L%; sorted by value |
+| `/rebalance` | Actionable plan: what to trim/add today with dollar amounts and buy limits |
+| `/trade buy\|sell TICKER SHARES PRICE` | Log a trade; compliance-checked |
+| `/compliance` | All active 30-day restriction locks |
+| `/clearance TICKER` | Check if a specific ticker is clear to trade |
+| `/goal` | $1M progress, CAGR scenarios, year-by-year projections, contribution runway |
+| `/cagr` | Actual CAGR since baseline, required CAGR from today, 2035 projections |
+| `/limits` | GBM buy/sell limits vs live prices; analyst targets as sanity check |
+| `/signals` | Full signal scan: sell/buy/watch signals + limit alerts |
+| `/stock TICKER` | Live price, RSI, 50/200-day MAs, trend, tier, buy limit |
+| `/thesis TICKER` | Investment thesis from 5_thesis.md |
+| `/cash` | Show cash balance |
+| `/cash add AMOUNT` | Deposit funds (adds to existing balance) |
+| `/cash set AMOUNT` | Correct cash balance to exact amount |
+| `/update_sigmas` | Recalculate BUY_LIMIT_SIGMAS from 2-year historical data |
+
+---
+
+## V1 Scope — What's Built
+
+```
+✅ /portfolio — allocation drift + E/X prices (sorted by gap)
+✅ /holdings  — shares, prices, G/L%
+✅ /rebalance — actionable buy/trim plan with limits
+✅ /trade     — compliance-checked trade logging
+✅ /compliance + /clearance — 30-day restriction enforcement
+✅ /goal      — $1M progress + tiered CAGR projections
+✅ /cagr      — actual vs required CAGR dashboard
+✅ /limits    — GBM limits + analyst targets
+✅ /signals   — multi-factor signal scan
+✅ /stock     — technicals (RSI, MAs, trend)
+✅ /thesis    — investment thesis lookup
+✅ /cash      — cash balance management (add/set)
+✅ /update_sigmas — on-demand volatility recalibration
+✅ 5 daily + 1 quarterly scheduled routines
+✅ GitHub .md and .json file sync
+✅ yfinance price fetching with 60-second per-ticker cache
+✅ BUY_LIMIT_SIGMAS auto-calculated from historical volatility
+✅ GBM-derived buy/sell limits (51% first-passage probability)
+```
+
+## V1 Backlog — Do Not Build Yet
+
+```
+❌ Gemini AI integration (research.py)
+❌ Free-form chat / NLP handler
+❌ Chart image generation
+❌ Multi-user support
 ```
 
 ---
@@ -233,15 +323,18 @@ EXIT:            SIVR(0%)
 ## How To Test Changes
 
 ```bash
-# Restart bot after any change
+# After any code change, restart the bot
 python main.py
 
-# Test in Telegram:
-/portfolio
-/holdings
-/goal
-/compliance
-/trade buy NVDA 1 208.50
+# Test the key user flows in Telegram:
+/portfolio          ← allocation drift table renders correctly
+/holdings           ← G/L% correct for your positions
+/goal               ← progress % and projections look right
+/compliance         ← no false locks
+/trade buy NVDA 1 450.00   ← trade logs, compliance updates, cash adjusts
+
+# Test the sigma script independently:
+python update_sigmas.py     ← should print volatilities and update settings.py
 ```
 
 ---
@@ -249,7 +342,8 @@ python main.py
 ## GitHub Repo
 
 ```
-kiranchowdarykomati/kiko-portfolio-assistant
+Owner: kiranchowdarykomati
+Repo:  kiko-portfolio-assistant
 Branch: main
 ```
 
@@ -259,7 +353,7 @@ Branch: main
 
 ```bash
 git add .
-git commit -m "describe what you changed"
+git commit -m "describe what changed and why"
 git push
 python main.py
 ```

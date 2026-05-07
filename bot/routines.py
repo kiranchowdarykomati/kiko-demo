@@ -1,8 +1,43 @@
-# bot/routines.py
-# 5 Daily + 1 Quarterly Routines — inspired by Nate Herk framework
+"""
+bot/routines.py — Scheduled Routines
+======================================
+Six automated routines fire on a cron schedule managed by APScheduler in main.py.
+All routines are async functions that send Telegram messages to TELEGRAM_CHAT_ID.
+
+SCHEDULE (all times US Eastern):
+  Routine 1 — Pre-Market      Mon–Fri 08:00  Morning brief: limits, compliance, goal
+  Routine 2 — Market Open     Mon–Fri 09:35  Notable movers in the first 5 minutes
+  Routine 3 — Midday Scan     Mon–Fri 12:30  Signal scan; alert only if actionable
+  Routine 4 — End of Day      Mon–Fri 16:05  P&L summary + GitHub sync
+  Routine 5 — Weekly Review   Friday  16:30  Full allocation + signal + priorities
+  Routine 6 — Quarterly Sigma 1st Jan/Apr/Jul/Oct 09:00  Volatility recalibration
+
+DESIGN PRINCIPLES:
+  - Each routine is fully self-contained: it fetches the data it needs, builds the
+    message, and sends it.  No shared state between routines.
+  - GBM limits and limit alerts are computed once per routine call and reused
+    within that call to avoid redundant yfinance round-trips.
+  - The _collect_day_changes() helper deduplicates the per-ticker day-change loop
+    used by both routine_market_open and routine_end_of_day.
+  - All errors are caught and forwarded to Telegram so a crash in one routine
+    doesn't silently fail — the user always knows something went wrong.
+"""
 
 from datetime import datetime
 from telegram import Bot
+
+# Always display times in US Eastern regardless of the server's local timezone.
+# pytz is guaranteed to be installed because APScheduler depends on it.
+try:
+    from zoneinfo import ZoneInfo as _ZI
+    _ET = _ZI("America/New_York")
+except Exception:
+    import pytz as _pytz
+    _ET = _pytz.timezone("America/New_York")
+
+def _now_et() -> datetime:
+    """Return the current datetime in US Eastern time (ET/EDT auto-adjusted)."""
+    return datetime.now(tz=_ET)
 
 from bot.prices import get_all_prices, get_day_change, check_limit_alerts
 from bot.signals import scan_signals, format_signals_message
@@ -17,8 +52,42 @@ from config.settings import (
 
 bot = Bot(token=TELEGRAM_TOKEN)
 
+def _collect_day_changes(tickers: list) -> list:
+    """Fetch and collect today's price change for a list of tickers.
+
+    Calls get_day_change() once per ticker (each is a separate yfinance "2d" call
+    because we need yesterday's close as the baseline).  Results are sorted
+    best-to-worst so callers can slice [:N] for top movers or [-N:] for laggards.
+
+    Tickers with no change_pct in the response (e.g., market closed, data error)
+    are excluded from the result.
+
+    Args:
+        tickers: List of active portfolio ticker symbols.
+
+    Returns:
+        List of dicts sorted by change_pct descending:
+        [{"ticker": str, "price": float, "change_pct": float, "emoji": str}, ...]
+    """
+    changes = []
+    for ticker in tickers:
+        ch = get_day_change(ticker)
+        if ch.get("change_pct") is not None:
+            changes.append({
+                "ticker": ticker,
+                "price": ch.get("price", 0),
+                "change_pct": ch["change_pct"],
+                "emoji": ch.get("emoji", ""),
+            })
+    changes.sort(key=lambda x: x["change_pct"], reverse=True)
+    return changes
+
 async def send_message(text: str):
-    """Send message to your Telegram chat."""
+    """Send a Markdown-formatted message to the configured Telegram chat.
+
+    Args:
+        text: Markdown string.  Uses Telegram's "Markdown" parse mode (not MarkdownV2).
+    """
     await bot.send_message(
         chat_id=TELEGRAM_CHAT_ID,
         text=text,
@@ -30,11 +99,17 @@ async def send_message(text: str):
 # ─────────────────────────────────────────────────────
 
 async def routine_pre_market():
-    """
-    Morning briefing before market opens.
-    - Overnight news context
-    - Compliance reminders
-    - Limit orders to watch today
+    """Send the morning briefing before the US market opens (08:00 ET, Mon–Fri).
+
+    Content:
+      - Portfolio value and goal progress
+      - Active compliance restrictions (if any)
+      - ⚡ Limit alerts for tickers within 3% of a GBM buy/sell limit
+      - 📋 Today's focus: buy limits for all tickers in BUY_LIMIT_SIGMAS with
+        current price and distance
+
+    GBM limits are computed once from the freshly fetched limit-ticker prices and
+    passed into check_limit_alerts() to avoid a second calculate_gbm_limits() call.
     """
     try:
         holdings, total_stocks, total = get_portfolio_totals()
@@ -43,7 +118,8 @@ async def routine_pre_market():
         prices = get_all_prices(
             list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
         )
-        limit_alerts = check_limit_alerts(prices)
+        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+        limit_alerts = check_limit_alerts(prices, buy_limits, sell_limits)
 
         lines = [
             f"🌅 *KiKo Morning Brief — {datetime.now().strftime('%a %b %d, %Y')}*\n",
@@ -67,8 +143,7 @@ async def routine_pre_market():
                 lines.append(f"• {alert['message']}")
             lines.append("")
 
-        # Today's watchlist
-        buy_limits, _ = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+        # Today's watchlist — reuse already-computed buy_limits
         lines.append("📋 *Today's Focus*")
         for ticker, limit in buy_limits.items():
             price = prices.get(ticker, 0)
@@ -89,29 +164,26 @@ async def routine_pre_market():
 # ─────────────────────────────────────────────────────
 
 async def routine_market_open():
-    """
-    Quick check 5 mins after open.
-    - Opening moves on key positions
-    - Any limits that triggered overnight
+    """Send an opening snapshot 5 minutes after the US market opens (09:35 ET, Mon–Fri).
+
+    Content:
+      - Notable movers: positions with |change_pct| ≥ 2%, sorted by magnitude
+      - Quiet open confirmation if all positions are within ±2%
+      - Limit alerts if any price is within 3% of a GBM limit
+
+    Uses _collect_day_changes() to build the movers list in one pass,
+    then re-uses pre-computed GBM limits for the limit alert check.
     """
     try:
         tickers = [t for t, d in HOLDINGS.items() if d["shares"] > 0]
         prices = get_all_prices(tickers)
+        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
 
-        movers = []
-        for ticker in tickers:
-            change = get_day_change(ticker)
-            if abs(change.get("change_pct", 0)) >= 2.0:
-                movers.append({
-                    "ticker": ticker,
-                    "price": change.get("price", 0),
-                    "change_pct": change.get("change_pct", 0),
-                    "emoji": change.get("emoji", "")
-                })
-
+        all_changes = _collect_day_changes(tickers)
+        movers = [m for m in all_changes if abs(m["change_pct"]) >= 2.0]
         movers.sort(key=lambda x: abs(x["change_pct"]), reverse=True)
 
-        lines = [f"🔔 *Market Open — {datetime.now().strftime('%H:%M ET')}*\n"]
+        lines = [f"🔔 *Market Open — {_now_et().strftime('%H:%M ET')}*\n"]
 
         if movers:
             lines.append("*Notable moves (>2%):*")
@@ -123,7 +195,7 @@ async def routine_market_open():
         else:
             lines.append("✅ No major moves at open (all within ±2%)")
 
-        limit_alerts = check_limit_alerts(prices)
+        limit_alerts = check_limit_alerts(prices, buy_limits, sell_limits)
         if limit_alerts:
             lines.append("\n⚡ *Limit alerts:*")
             for alert in limit_alerts:
@@ -140,22 +212,23 @@ async def routine_market_open():
 # ─────────────────────────────────────────────────────
 
 async def routine_midday():
-    """
-    Midday signal scan.
-    - Check for any emerging sell signals
-    - Flag if anything needs attention before close
+    """Run a midday signal scan and alert only if actionable (12:30 ET, Mon–Fri).
+
+    Calls scan_signals() across all active holdings.  Sends an alert message only
+    if there are sell signals or limit alerts — silently confirms "all clear" otherwise.
+    This avoids notification fatigue while ensuring urgent signals surface mid-session.
     """
     try:
         holdings, _, total = get_portfolio_totals()
         signals = scan_signals(holdings, total)
 
         if signals["sell"] or signals["limit_alerts"]:
-            msg = f"⚠️ *Midday Alert — {datetime.now().strftime('%H:%M ET')}*\n\n"
+            msg = f"⚠️ *Midday Alert — {_now_et().strftime('%H:%M ET')}*\n\n"
             msg += format_signals_message(signals)
             await send_message(msg)
         else:
             await send_message(
-                f"✅ *Midday Check — {datetime.now().strftime('%H:%M ET')}*\n"
+                f"✅ *Midday Check — {_now_et().strftime('%H:%M ET')}*\n"
                 f"No urgent signals. Portfolio stable."
             )
 
@@ -168,29 +241,24 @@ async def routine_midday():
 # ─────────────────────────────────────────────────────
 
 async def routine_end_of_day():
-    """
-    Daily close summary.
-    - P&L for the day
-    - Top movers
-    - Push updated holdings to GitHub
+    """Send the end-of-day summary and trigger a GitHub file sync (16:05 ET, Mon–Fri).
+
+    Content:
+      - Portfolio total and goal progress
+      - Top 3 gainers for the day
+      - Bottom 2 laggards for the day
+      - GitHub sync: touches holdings.md to record the EOD state
+
+    Uses _collect_day_changes() (same helper as routine_market_open) to build the
+    sorted change list.  Top movers = first 3 items (best gains); laggards = last 2
+    (worst losses) after sorting ascending.
     """
     try:
         holdings, total_stocks, total = get_portfolio_totals()
         progress = goal_progress(total)
 
-        # Day changes
         tickers = [t for t, d in HOLDINGS.items() if d["shares"] > 0]
-        day_changes = []
-        for ticker in tickers:
-            change = get_day_change(ticker)
-            if change.get("change_pct"):
-                day_changes.append({
-                    "ticker": ticker,
-                    "change_pct": change["change_pct"],
-                    "emoji": change.get("emoji", "")
-                })
-
-        day_changes.sort(key=lambda x: x["change_pct"], reverse=True)
+        day_changes = _collect_day_changes(tickers)
 
         lines = [
             f"📊 *EOD Summary — {datetime.now().strftime('%b %d, %Y')}*\n",
@@ -228,15 +296,21 @@ async def routine_end_of_day():
 # ─────────────────────────────────────────────────────
 
 async def routine_weekly():
-    """
-    Friday weekly review.
-    - Full signal scan across all positions
-    - Allocation drift report
-    - CAGR check vs 14.9% target
-    - Next week priorities
+    """Send a comprehensive weekly review after Friday's close (16:30 ET, Fridays).
+
+    Content:
+      - Portfolio value and goal on-track status
+      - Allocation gaps: positions to trim and positions to add
+      - Signal summary: count of sell / buy / watch signals
+      - Next week priorities: top 3 underweight positions with buy limits
+
+    GBM limits are computed once at the top from enriched holdings prices and
+    reused for the "Next Week Priorities" section, avoiding a redundant calculation.
     """
     try:
         holdings, total_stocks, total = get_portfolio_totals()
+        holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
+        buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
         allocs = calculate_allocations(holdings, total)
         progress = goal_progress(total)
         signals = scan_signals(holdings, total)
@@ -267,9 +341,6 @@ async def routine_weekly():
         lines.append(f"🟢 Buy signals: {len(signals['buy'])}")
         lines.append(f"👁 Watching: {len(signals['watch'])}")
 
-        holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
-        buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
-
         lines.append(f"\n*Next Week Priorities:*")
         if underweight:
             top_underweight = sorted(underweight, key=lambda x: x[1]["diff"])[:3]
@@ -290,36 +361,31 @@ async def routine_weekly():
 # ─────────────────────────────────────────────────────
 
 async def routine_quarterly():
-    """
-    Quarterly volatility update and portfolio review.
-    - Recalculate BUY_LIMIT_SIGMAS from 2-year historical data
-    - Update buy limits for changing market conditions
-    - Send notification of changes
+    """Recalculate BUY_LIMIT_SIGMAS from 2-year historical data (1st of Jan/Apr/Jul/Oct).
+
+    Steps:
+      1. Calls update_buy_limit_sigmas() which fetches 2 years of price history,
+         computes annualized volatility for each ticker, and rewrites settings.py.
+         Returns (old_sigmas, new_volatilities) for change comparison.
+      2. Reloads config.settings via importlib so the updated values are live.
+      3. Calls format_sigma_changes() to get a human-readable diff list.
+      4. Sends a Telegram message summarizing what changed.
+
+    The quarterly cadence ensures limits stay calibrated as market volatility regimes
+    shift (e.g., a bull market will lower implied vols, tightening the limits).
     """
     try:
-        from update_sigmas import update_buy_limit_sigmas
+        from update_sigmas import update_buy_limit_sigmas, format_sigma_changes
         import importlib
         import config.settings
 
-        # Get current values before update
-        old_sigmas = BUY_LIMIT_SIGMAS.copy()
-
-        # Run the sigma update
-        update_buy_limit_sigmas()
+        # Run the sigma update — returns (old_sigmas, new_volatilities)
+        old_sigmas, new_vols = update_buy_limit_sigmas()
 
         # Reload updated settings
         importlib.reload(config.settings)
-        from config.settings import BUY_LIMIT_SIGMAS
 
-        # Calculate changes
-        changes = []
-        for ticker in sorted(BUY_LIMIT_SIGMAS.keys()):
-            old_vol = old_sigmas.get(ticker, 0)
-            new_vol = BUY_LIMIT_SIGMAS[ticker]
-            change_pct = ((new_vol - old_vol) / old_vol * 100) if old_vol > 0 else 0
-            if abs(change_pct) > 1:  # Only show meaningful changes
-                direction = "↗️" if change_pct > 0 else "↘️" if change_pct < 0 else "➡️"
-                changes.append(f"`{ticker}`: {old_vol:.2f} → {new_vol:.2f} {direction} ({change_pct:+.1f}%)")
+        changes = format_sigma_changes(old_sigmas, new_vols) if new_vols else []
 
         # Send notification
         quarter_names = {1: "Q1", 2: "Q2", 3: "Q3", 4: "Q4"}
