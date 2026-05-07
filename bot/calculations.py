@@ -14,11 +14,11 @@ from commands, routines, and the update_sigmas script without ordering concerns.
 """
 
 import math
-from datetime import datetime, date
+from datetime import datetime
 from config.settings import (
     GOAL_AMOUNT, REQUIRED_CAGR, MONTHLY_CONTRIBUTION,
     CONTRIBUTION_END, OPTIMAL_ALLOCATIONS, REBALANCE_TRIGGER_PCT,
-    BASELINE_VALUE, CONTRIBUTION_START, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
+    CONTRIBUTION_START, CAGR_FLOOR, CAGR_TARGET, CAGR_STRETCH,
     GBM_HORIZON, GBM_Z
 )
 
@@ -174,7 +174,6 @@ def project_portfolio(
     monthly_rate = rate / 12
 
     contribution_end   = datetime.strptime(CONTRIBUTION_END,   "%Y-%m-%d")
-    contribution_start = datetime.strptime(CONTRIBUTION_START, "%Y-%m-%d")
     current_year       = datetime.now().year
     today              = datetime.now()
     end_of_2026        = datetime(2026, 12, 31)
