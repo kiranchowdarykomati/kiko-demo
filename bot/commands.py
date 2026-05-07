@@ -88,16 +88,16 @@ TRADE_LOG = _tl if _tl is not None else []
 _privacy_mode: bool = False
 
 def _mv(value: float, fmt: str = ",.0f") -> str:
-    """Return a formatted number, or '***' when privacy mode is active.
+    """Return a formatted number, or '＊＊＊' when privacy mode is active.
 
-    Args:
-        value: Numeric value to format.
-        fmt:   Python format spec (default ",.0f" for dollar amounts).
-
-    Returns:
-        Formatted string, or "***" if _privacy_mode is True.
+    Uses Unicode full-width asterisks (U+FF0A) rather than ASCII '*' so the
+    masked value never triggers Telegram's Markdown bold/italic parser.
     """
-    return "***" if _privacy_mode else format(value, fmt)
+    return "＊＊＊" if _privacy_mode else format(value, fmt)
+
+def _mv_b(value: float, fmt: str = ",.0f") -> str:
+    """Like _mv() but Markdown-bolds the dollar value when not in privacy mode."""
+    return "$＊＊＊" if _privacy_mode else f"*${format(value, fmt)}*"
 
 # ─────────────────────────────────────────────────────
 # HELPER: Enrich holdings with live prices
@@ -229,7 +229,7 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         f"💼 *KiKo Portfolio — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Total: *${_mv(total)}* | Stocks: ${_mv(total_stocks)} | Cash: ${_mv(CASH)}\n",
+        f"Total: {_mv_b(total)} | Stocks: ${_mv(total_stocks)} | Cash: ${_mv(CASH)}\n",
         "```",
         f"{'Tkr':<5}  {'Cur%':>5}  {'Tgt%':>5}  {'Dif%':>5}  Action   E/X",
         "─" * 42,
@@ -290,7 +290,7 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         f"💰 *KiKo Holdings — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Total: *${_mv(total)}* | Stocks: ${_mv(total_stocks)}\n",
+        f"Total: {_mv_b(total)} | Stocks: ${_mv(total_stocks)}\n",
         "```",
         f"{'Tkr':<5}  {'Shs':>5}  {'Price':>5}  {'Val':>5}   G/L%",
         "─" * 36,
@@ -311,13 +311,13 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
         val       = data["value"]
 
         price_str  = f"{price:,.0f}" if price >= 10 else f"{price:.2f}"
-        shares_str = "***" if _privacy_mode else f"{shares:.1f}"
-        val_str    = "***" if _privacy_mode else f"{val / 1000:.1f}k"
+        shares_str = "＊＊＊" if _privacy_mode else f"{shares:.1f}"
+        val_str    = "＊＊＊" if _privacy_mode else f"{val / 1000:.1f}k"
 
         if avg_cost > 0 and price > 0:
             gl_pct  = ((price - avg_cost) / avg_cost) * 100
             gl_icon = "🟢" if gl_pct >= 0 else "🔴"
-            gl_str  = f"{gl_icon}***" if _privacy_mode else f"{gl_icon}{gl_pct:+.1f}%"
+            gl_str  = f"{gl_icon}{gl_pct:+.1f}%"
             all_gl.append((ticker, gl_pct))
         else:
             gl_str = "—"
@@ -337,12 +337,9 @@ async def cmd_holdings(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if all_gl:
         best  = max(all_gl, key=lambda x: x[1])
         worst = min(all_gl, key=lambda x: x[1])
-        if _privacy_mode:
-            lines.append(f"Best: {best[0]} ***% | Worst: {worst[0]} ***%")
-        else:
-            lines.append(
-                f"Best: {best[0]} {best[1]:+.1f}% | Worst: {worst[0]} {worst[1]:+.1f}%"
-            )
+        lines.append(
+            f"Best: {best[0]} {best[1]:+.1f}% | Worst: {worst[0]} {worst[1]:+.1f}%"
+        )
 
     lines.append("\n_Prices live via yfinance_")
     lines.append("_G/L% based on avg cost from Robinhood_")
@@ -614,7 +611,7 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     def fmt_proj(v):
         if _privacy_mode:
-            return "***"
+            return "＊＊＊"
         if v >= 1_000_000:
             s = f"{v / 1_000_000:.2f}".rstrip('0').rstrip('.')
             return f"${s}M"
@@ -622,8 +619,8 @@ async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         "🎯 *KiKo Goal Tracker*\n",
-        f"Portfolio: *${_mv(total)}*",
-        f"Progress: {progress['progress_pct']}% of $1,000,000",
+        f"Portfolio: {_mv_b(total)}",
+        f"Progress: {progress['progress_pct']}% of {'＊＊＊' if _privacy_mode else '$1,000,000'}",
         f"Time left: {progress['years_left']} years\n",
         "📊 *CAGR Targets*",
         f"🟢 Floor:   {CAGR_FLOOR}% → {fmt_proj(proj_floor.get(2035, 0))}",
@@ -859,7 +856,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not args:
         msg = (
             f"💵 *Cash Position*\n\n"
-            f"Available cash: *${_mv(CASH, ',.2f')}*\n\n"
+            f"Available cash: {_mv_b(CASH, ',.2f')}\n\n"
             f"_Use /rebalance to see deployment priorities_\n"
             f"_Use `/cash add <amount>` to deposit funds_\n"
             f"_Use `/cash set <amount>` to correct cash balance_"
@@ -892,10 +889,10 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if subcommand == "add":
         CASH = round(CASH + amount, 2)
-        action_line = f"Deposited: *+${_mv(amount, ',.2f')}*"
+        action_line = f"Deposited: +{_mv_b(amount, ',.2f')}"
     else:  # set
         CASH = round(amount, 2)
-        action_line = f"Adjusted from *${_mv(old_cash, ',.2f')}* → *${_mv(CASH, ',.2f')}*"
+        action_line = f"Adjusted from {_mv_b(old_cash, ',.2f')} → {_mv_b(CASH, ',.2f')}"
 
     today = datetime.now().strftime("%Y-%m-%d")
     sync_ok = write_json("holdings", {
@@ -911,7 +908,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = (
         f"✅ *Cash Updated*\n\n"
         f"{action_line}\n"
-        f"New balance: *${_mv(CASH, ',.2f')}*"
+        f"New balance: {_mv_b(CASH, ',.2f')}"
         f"{sync_note}"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
@@ -986,7 +983,7 @@ async def cmd_cagr(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines = [
         f"📈 *CAGR Tracker — {datetime.now().strftime('%b %d, %Y')}*\n",
-        f"Portfolio: *${_mv(total)}* | Baseline: ${_mv(BASELINE_VALUE)}\n",
+        f"Portfolio: {_mv_b(total)} | Baseline: ${_mv(BASELINE_VALUE)}\n",
         "*Actual Return (since Jan 2026)*",
         f"Raw return:  {pct_return:+.1f}% over {months_elapsed} months",
         f"Annualized:  {actual_cagr:+.1f}%{sample_note}\n",
@@ -1043,7 +1040,7 @@ async def cmd_privacy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         status = "🔒 *Privacy Mode: ON*"
         detail = (
             "Dollar amounts and share counts are now hidden.\n\n"
-            "What's visible: allocation %, drift %, stock prices, GBM limits, signals.\n"
+            "What's visible: allocation %, drift %, G/L%, stock prices, GBM limits, signals.\n"
             "What's hidden:  portfolio value, position sizes, cash, cost basis, projections."
         )
     else:
