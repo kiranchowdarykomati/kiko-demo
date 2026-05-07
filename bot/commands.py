@@ -502,7 +502,7 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_etf(ticker):
         update_compliance(ticker, action.upper(), trade_date, unlock_date)
 
-    write_json("holdings", {
+    sync_ok = write_json("holdings", {
         "last_updated": trade_date,
         "cash": CASH,
         "positions": {
@@ -517,6 +517,7 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     target_pct = OPTIMAL_ALLOCATIONS.get(ticker, 0)
 
     etf_note = " _(ETF — no compliance lock)_" if is_etf(ticker) else ""
+    sync_note = "" if sync_ok else "\n⚠️ _GitHub sync failed — holdings.json not updated_"
 
     msg = (
         f"✅ *Trade Logged*\n\n"
@@ -528,7 +529,8 @@ async def cmd_trade(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"{ticker}: {new_pct:.1f}% (target: {target_pct}%)\n"
         f"Cash: ${_mv(CASH, ',.2f')}\n\n"
         f"*Compliance:*\n"
-        f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if not is_etf(ticker) else '✅ ETF — no restriction'}\n\n"
+        f"{'⚠️ ' + ticker + ' locked until ' + unlock_date + etf_note if not is_etf(ticker) else '✅ ETF — no restriction'}"
+        f"{sync_note}\n\n"
         f"_/portfolio to see full update_"
     )
 
@@ -896,7 +898,7 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
         action_line = f"Adjusted from *${_mv(old_cash, ',.2f')}* → *${_mv(CASH, ',.2f')}*"
 
     today = datetime.now().strftime("%Y-%m-%d")
-    write_json("holdings", {
+    sync_ok = write_json("holdings", {
         "last_updated": today,
         "cash": CASH,
         "positions": {
@@ -905,10 +907,12 @@ async def cmd_cash(update: Update, context: ContextTypes.DEFAULT_TYPE):
         }
     })
 
+    sync_note = "" if sync_ok else "\n⚠️ _GitHub sync failed — holdings.json not updated_"
     msg = (
         f"✅ *Cash Updated*\n\n"
         f"{action_line}\n"
         f"New balance: *${_mv(CASH, ',.2f')}*"
+        f"{sync_note}"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
 

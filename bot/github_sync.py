@@ -226,17 +226,24 @@ def write_json(filename: str, data: dict) -> bool:
         if not path:
             return False
         new_content = json.dumps(data, indent=2)
+        # Separate the "does file exist" check from the write so that a failed
+        # update_file doesn't silently fall through to create_file (which would
+        # then also fail because the file exists, masking the real error).
         try:
             existing = repo.get_contents(path, ref=GITHUB_BRANCH)
+            sha = existing.sha
+        except Exception:
+            sha = None  # file doesn't exist yet
+
+        if sha is not None:
             repo.update_file(
                 path=path,
                 message=f"[{datetime.now().strftime('%b %d %Y')}] Update {filename}.json",
                 content=new_content,
-                sha=existing.sha,
+                sha=sha,
                 branch=GITHUB_BRANCH
             )
-        except Exception:
-            # File does not exist yet — create it
+        else:
             repo.create_file(
                 path=path,
                 message=f"[{datetime.now().strftime('%b %d %Y')}] Create {filename}.json",
