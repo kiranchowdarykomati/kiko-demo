@@ -33,7 +33,7 @@ KiKo is a personal Telegram-based portfolio management bot designed to help Kira
 | Target | $1,000,000 |
 | Deadline | December 31, 2035 |
 | Starting Value | $147,862 (April 2026) |
-| Required CAGR | 14.9% |
+| Required CAGR | 18.0% target (floor 16.8%, stretch 20.0%) |
 | Monthly Contribution | $1,500 |
 | Contribution Period | January 2026 → December 2030 |
 | Total Contributions | $90,000 |
@@ -177,6 +177,7 @@ graph LR
 |------|---------------|
 | `main.py` | Bot entry point, scheduler setup |
 | `commands.py` | All Telegram command handlers |
+| `ai_chat.py` | Gemini API integration, context building, safety filters |
 | `compliance.py` | 30-day restriction checking |
 | `calculations.py` | CAGR, allocations, projections |
 | `signals.py` | Buy/sell signal detection |
@@ -280,7 +281,8 @@ kiko-portfolio-assistant/
 │   └── settings.py          All constants, reads from .env
 │
 ├── bot/
-│   ├── commands.py          12 Telegram commands
+│   ├── commands.py          16 Telegram commands + free-form chat handler
+│   ├── ai_chat.py           Gemini AI chat (context builder, history, safety filters)
 │   ├── routines.py          5 daily + 1 quarterly scheduled routines
 │   ├── compliance.py        30-day trading rule checker
 │   ├── prices.py            yfinance price fetching
@@ -397,8 +399,31 @@ flowchart TD
 | Command | Description |
 |---------|-------------|
 | `/goal` | $1M progress, CAGR, projections |
+| `/cagr` | Actual CAGR vs required rate to hit $1M |
 | `/stock TICKER` | Live price + RSI + MA technicals |
 | `/thesis TICKER` | Investment thesis for that stock |
+| `/signals` | Buy/sell signals across all positions |
+
+### AI Analysis (Free-Form Chat)
+
+**Natural Language Portfolio Analysis with Gemini AI**
+
+Just type a question (no `/` prefix needed):
+- "Should I buy more NVDA?"
+- "Is CRWD underweight?"
+- "Am I on track for $1M?"
+- "What's my allocation drift?"
+
+**How it works:**
+1. Type any natural language question (no `/` prefix)
+2. Gemini AI (`gemini-2.5-flash`) fetches all 9 GitHub `.md` files fresh on every message
+3. Builds full context: live holdings, allocations, signals, compliance, goal progress
+4. Responds with analysis and recommendations
+5. **Analysis only** — user must `/trade` to execute any trades
+6. Multi-turn conversation history maintained (last 20 turns, trims to 15)
+7. Rate limited: 5 seconds between messages
+8. Long responses split automatically (Telegram 4096-char limit)
+9. Safety filters block any response that implies auto-execution
 
 ### Compliance Commands
 
@@ -455,7 +480,7 @@ flowchart LR
 flowchart LR
     V1["V1 Now\nBot running\n/portfolio working\nCompliance live"] -->
     V1C["V1 Complete\nDeployed Railway\n7 days stable\nMorning briefing"] -->
-    V1B["V1 Backlog\nGemini AI\nFree-form chat\nChart images"] -->
+    V1B["V1 Backlog\nChart images"] -->
     V15["V1.5\nholdings.json\n2-5 beta users"] -->
     V2["V2\nSQLite DB\nMulti-user\nFree/premium"] -->
     V3["V3\nWeb portal\nMobile dashboard\nMonetization"]
@@ -463,14 +488,14 @@ flowchart LR
 
 ### V1 Backlog Priority
 
-| Feature | Priority |
-|---------|----------|
-| `research.py` Gemini integration | High |
-| Free-form chat handler | High |
-| `holdings.json` persistent state | High |
-| CAGR auto-update after trades | High |
-| Chart images via matplotlib | Medium |
-| `/signals` command | Medium |
+| Feature | Status | Priority |
+|---------|--------|----------|
+| `ai_chat.py` Gemini free-form chat | ✅ Done | — |
+| `holdings.json` persistent state | ✅ Done | — |
+| CAGR auto-update after trades | ✅ Done | — |
+| `/signals` command | ✅ Done | — |
+| Chart images via matplotlib | 🔲 Backlog | Low |
+| `/watchlist` command | 🔲 Backlog | Low |
 
 ---
 

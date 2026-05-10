@@ -388,8 +388,8 @@ EXIT:
 ```
 Interface:     Telegram Bot
 Language:      Python 3.10+
-AI Layer:      Gemini API (gemini-1.5-flash)
-               FREE tier — likely $0/month
+AI Layer:      Gemini API (gemini-2.5-flash)
+               Pay-as-you-go — ~$0/month at current usage
 Data:          yfinance (live prices + technicals)
 Memory:        GitHub private repo (.md files)
 Hosting:       Railway (free tier) OR
@@ -443,14 +443,14 @@ data/
 
 bot/
 ├── main.py            Entry point + scheduler
-├── commands.py        All /commands
+├── commands.py        All /commands + free-form chat handler
 ├── routines.py        5 daily + 1 quarterly auto-routines
 ├── prices.py          yfinance data fetching
 ├── compliance.py      30-day rule checker
 ├── calculations.py    CAGR, allocations, projections
 ├── signals.py         Buy/sell signal detection
 ├── github_sync.py     Read/write .md files
-└── research.py        Gemini AI integration (TODO)
+└── ai_chat.py         Gemini AI free-form chat (context, history, safety)
 
 config/
 └── settings.py        All constants + credentials
@@ -466,37 +466,36 @@ README.md              Project overview
 
 ### Implemented
 ```
-/start       → Command menu
-/portfolio   → Full holdings table
-/allocation  → Current vs target %
-/rebalance   → Rebalancing plan
-/trade       → Log a trade
-/compliance  → Active restrictions
-/clearance   → Check one ticker
-/goal        → $1M progress
-/limits      → Buy/sell limit orders
-/stock       → Price + technicals
-/thesis      → Investment thesis
-/cash        → Cash position (/cash add <amount> to deposit, /cash set <amount> to correct)
+/start          → Command menu
+/portfolio      → Full holdings table + E/X prices sorted by drift
+/rebalance      → Rebalancing plan with dollar amounts
+/holdings       → Shares, live prices, values, G/L%
+/trade          → Log a trade (compliance-checked)
+/compliance     → Active restrictions
+/clearance      → Check one ticker
+/goal           → $1M progress + projections
+/cagr           → Actual vs required CAGR dashboard
+/limits         → GBM buy/sell limits vs live prices
+/signals        → Full multi-factor signal scan
+/stock          → Price + RSI + 50/200-day MAs + trend
+/thesis         → Investment thesis lookup
+/cash           → Cash position (/cash add <amount>, /cash set <amount>)
+/privacy        → Hide/show dollar amounts (demo mode)
+/update_sigmas  → Recalculate BUY_LIMIT_SIGMAS from 2-year history
+
+Free-form chat  → Any message (no / prefix) → Gemini AI with full context
+                  Reads all 9 .md files from GitHub on every message
+                  Multi-turn conversation history (up to 20 turns)
+                  Rate limited (5s between messages)
+                  Analysis only — user must /trade to execute
 ```
 
-### To Build Next
+### Backlog (not yet built)
 ```
-/research    → Gemini deep dive on ticker
-/ask         → Free-form question (Gemini)
-/signals     → Full signal scan
-/watchlist   → Watchlist status
+/watchlist   → Watchlist status command
 /log         → Recent trade history
 /pnl         → Realized P&L
-/projection  → Portfolio value chart
-```
-
-### Free-Form Chat (KEY)
-```
-Any message that isn't a command
-→ Sent to Gemini with full context
-→ Answered based on your portfolio rules
-→ Always references $1M goal
+Chart images → Portfolio pie chart, goal projection chart
 ```
 
 ---
@@ -624,6 +623,16 @@ Apr 26, 2026 — Free-form chat clarified
   - Confirmed Gemini free tier sufficient
   - Confirmed manual Robinhood execution
   - research.py module added to build list
+
+May 10, 2026 — Gemini AI free-form chat shipped (ai_chat.py)
+  - Implemented as ai_chat.py (not research.py)
+  - Model: gemini-2.5-flash (gemini-1.5-flash deprecated)
+  - Reads all 9 GitHub .md files on every message for full context
+  - Multi-turn conversation history (up to 20 turns, trims at 15)
+  - Rate limiting: 5s between messages
+  - Safety filters: blocks auto-execution claims
+  - Telegram message splitting for responses >4000 chars
+  - Free-form MessageHandler wired in main.py after all CommandHandlers
 ```
 
 ---
@@ -633,41 +642,36 @@ Apr 26, 2026 — Free-form chat clarified
 ### Built ✅
 ```
 ✅ All 9 .md portfolio files
-✅ main.py (bot entry + scheduler)
-✅ commands.py (12 commands)
+✅ main.py (bot entry + scheduler + MessageHandler for free-form chat)
+✅ commands.py (16 commands + cmd_chat handler)
 ✅ routines.py (5 daily + 1 quarterly schedules)
 ✅ prices.py (yfinance)
 ✅ compliance.py (30-day checker)
 ✅ calculations.py (CAGR, allocations)
 ✅ signals.py (buy/sell detection)
 ✅ github_sync.py (GitHub r/w)
-✅ settings.py (all constants)
+✅ ai_chat.py (Gemini AI free-form chat with full .md context)
+✅ settings.py (all constants including Gemini chat config)
 ✅ requirements.txt
-✅ SETUP.md
 ✅ REQUIREMENTS.md (this file)
+✅ Credentials configured (.env)
+✅ Bot deployed and live on GCP VM
 ```
 
 ### To Build Next 🔲
 ```
-🔲 research.py (Gemini integration)
-🔲 Free-form message handler in main.py
-🔲 Context builder (loads .md files for Gemini)
-🔲 /research command
-🔲 /ask command
-🔲 /signals command
-🔲 Deploy to Railway
-🔲 Fill in credentials (settings.py / .env)
-🔲 Upload .md files to GitHub
-🔲 End-to-end test
+🔲 /watchlist command
+🔲 /log command (recent trade history)
+🔲 Chart images (matplotlib)
 ```
 
-### Credentials Status 🔲
+### Credentials Status ✅
 ```
-🔲 Telegram bot token    → DONE (you confirmed)
-🔲 Telegram chat ID      → DONE (you confirmed)
-🔲 GitHub repo           → TODO
-🔲 GitHub PAT            → TODO
-🔲 Gemini API key        → TODO (get from aistudio.google.com)
+✅ Telegram bot token    → configured
+✅ Telegram chat ID      → configured
+✅ GitHub repo           → kiranchowdarykomati/kiko-portfolio-assistant
+✅ GitHub PAT            → configured
+✅ Gemini API key        → configured (aistudio.google.com)
 ```
 
 ---
@@ -738,12 +742,15 @@ FEATURES:
 
 🔲 research.py — Gemini AI integration
    /research NVDA deep dive
-   /ask free-form questions
+   /ask free-form questions (legacy — replaced by free-form chat)
    Full portfolio context sent to Gemini
 
-🔲 Free-form chat handler
+✅ Free-form chat handler (DONE — May 2026)
    Any message answered by Gemini
    Context loaded from .md files
+   Multi-turn conversation history
+   Rate limiting + safety filters
+   Analysis-only (no auto-execution)
 
 🔲 /signals command
    Full technical signal scan

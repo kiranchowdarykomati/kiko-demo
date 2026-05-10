@@ -208,3 +208,15 @@ SCHEDULE = {
     "weekly":       "Friday 16:30",    # Weekly review after Friday close
     "quarterly":    "1st Monday 09:00" # 1st of Jan/Apr/Jul/Oct — sigma recalculation
 }
+
+# ─────────────────────────────────────────────────────
+# FREE-FORM CHAT CONFIGURATION
+#
+# Gemini API for natural-language portfolio analysis and insights.
+# Recommendations only — user must /trade manually to execute.
+# ─────────────────────────────────────────────────────
+
+MAX_CHAT_HISTORY         = 20   # Keep last N conversation turns in memory
+CHAT_HISTORY_TRIM_SIZE   = 15   # Trim to this size if history exceeds MAX
+CHAT_RATE_LIMIT_SECONDS  = 5    # Minimum seconds between chat messages (spam prevention)
+CHAT_RESPONSE_TIMEOUT    = 30   # Gemini API call timeout in seconds

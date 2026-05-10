@@ -26,6 +26,7 @@ kiko/
 ├── bot/                       ← Python Telegram bot
 │   ├── main.py
 │   ├── commands.py
+│   ├── ai_chat.py
 │   ├── prices.py
 │   ├── github_sync.py
 │   ├── signals.py
@@ -44,34 +45,35 @@ kiko/
 
 ```
 PORTFOLIO
-/portfolio     → Full holdings table
-/allocation    → Current vs target %
+/portfolio     → Allocation gaps, drift, E/X prices
+/holdings      → Shares, prices, values, G/L%
 /rebalance     → What to buy/trim today
-/cash          → Cash position (/cash add 5000 to deposit, /cash set 12000 to correct)
+/cash          → Cash position (/cash add 5000 to deposit, /cash set 12000)
 
 TRADING
-/trade         → Enter a trade
-/limits        → All buy limit orders
+/trade buy/sell TICKER SHARES PRICE → Log a trade
+/limits        → All buy/sell limits
 /signals       → Buy/sell signals
 
-RESEARCH
-/stock NVDA    → Deep dive one ticker
-/thesis NVDA   → Why you own it
-/watchlist     → Stocks being tracked
+RESEARCH & AI INSIGHTS
+/stock NVDA    → Live price + RSI + technicals
+/thesis NVDA   → Investment thesis
+/cagr          → CAGR tracking
+/goal          → $1M progress + projections
 
-GOAL
-/goal          → $1M progress
-/cagr          → Required vs actual CAGR
-/projection    → Portfolio value chart
-
-HISTORY
-/log           → Recent trades
-/pnl           → Realized P&L
+💬 FREE-FORM CHAT (Gemini AI)
+just type a question (no / needed)
+"Should I buy more NVDA?"
+"Is CRWD underweight?"
+"What's my allocation drift?"
+→ Full portfolio context + analysis
 
 COMPLIANCE
-/compliance    → All locked tickers
-/clearance NVDA → Is NVDA clear to trade?
-/unlock        → When restrictions expire
+/compliance    → All 30-day restrictions
+/clearance NVDA → Check if clear to trade
+
+SETTINGS
+/privacy       → Hide/show dollar amounts (demo mode)
 ```
 
 ---
@@ -94,13 +96,10 @@ COMPLIANCE
 ---
 
 ## Current Portfolio Snapshot
-*As of April 24, 2026*
+*As of May 10, 2026*
 
 | Metric | Value |
 |--------|-------|
-| Total Value | $147,862 |
-| Stocks | $130,593 |
-| Cash | $17,269 |
 | Positions | 14 active |
-| YTD Contributions | $6,000 |
-| Progress to $1M | 14.8% |
+| YTD Contributions | $7,500 |
+| Progress to $1M | ~13.5% |

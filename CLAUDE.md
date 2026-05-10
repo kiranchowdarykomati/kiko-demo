@@ -56,7 +56,8 @@ kiko/
 │   ├── prices.py        ← yfinance price fetching + 60s per-ticker cache
 │   ├── signals.py       ← Multi-factor buy/sell signal detection
 │   ├── calculations.py  ← GBM limits, CAGR, projections, allocations (pure math)
-│   └── github_sync.py   ← Read/write Markdown and JSON files on GitHub
+│   ├── github_sync.py   ← Read/write Markdown and JSON files on GitHub
+│   └── ai_chat.py       ← Gemini AI free-form chat (context builder, history, safety filters)
 │
 └── data/                ← Stored in GitHub repo, never edited directly
     ├── 1_holdings.md    ← Current positions (human-readable)
@@ -112,6 +113,7 @@ kiko/
 | `bot/compliance.py` | 30-day rule enforcement | settings |
 | `bot/signals.py` | Multi-factor buy/sell signal scoring | prices, calculations, settings |
 | `bot/github_sync.py` | GitHub API read/write for .md and .json files | settings |
+| `bot/ai_chat.py` | Gemini AI chat: context builder, rate limiting, history, safety filters | prices, signals, compliance, calculations, github_sync, settings |
 | `bot/commands.py` | All /command handlers; holds HOLDINGS/CASH state | all of the above |
 | `bot/routines.py` | Scheduled routines; uses commands state | prices, signals, calculations, compliance, github_sync, commands |
 | `update_sigmas.py` | Volatility recalculation; rewrites settings.py | prices, settings |
@@ -120,6 +122,7 @@ kiko/
 **Dependency rule:** `calculations.py` has no bot dependencies (pure math).
 `prices.py` imports only `calculations` and `settings`.  Nothing in the data
 layer imports from `commands.py` except `routines.py` (for HOLDINGS/CASH/TRADE_LOG).
+`ai_chat.py` reads all 9 GitHub `.md` files on every chat message for full context.
 
 ---
 
@@ -282,6 +285,7 @@ EXIT:                                  SIVR(0%)  ← being wound down
 | `/cash` | Show cash balance |
 | `/cash add AMOUNT` | Deposit funds (adds to existing balance) |
 | `/cash set AMOUNT` | Correct cash balance to exact amount |
+| `Free-form message` | Ask Gemini AI anything (no `/` needed); e.g., "Should I buy more NVDA?" |
 | `/update_sigmas` | Recalculate BUY_LIMIT_SIGMAS from 2-year historical data |
 
 ---
@@ -302,6 +306,7 @@ EXIT:                                  SIVR(0%)  ← being wound down
 ✅ /thesis    — investment thesis lookup
 ✅ /cash      — cash balance management (add/set)
 ✅ /update_sigmas — on-demand volatility recalibration
+✅ Free-form chat (Gemini AI) — natural language portfolio analysis
 ✅ 5 daily + 1 quarterly scheduled routines
 ✅ GitHub .md and .json file sync
 ✅ yfinance price fetching with 60-second per-ticker cache
@@ -312,8 +317,6 @@ EXIT:                                  SIVR(0%)  ← being wound down
 ## V1 Backlog — Do Not Build Yet
 
 ```
-❌ Gemini AI integration (research.py)
-❌ Free-form chat / NLP handler
 ❌ Chart image generation
 ❌ Multi-user support
 ```

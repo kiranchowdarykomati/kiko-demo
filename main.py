@@ -30,6 +30,8 @@ from telegram import BotCommand
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
+    MessageHandler,
+    filters,
 )
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -51,6 +53,7 @@ from bot.commands import (
     cmd_cagr,
     cmd_privacy,
     cmd_update_sigmas,
+    cmd_chat,
 )
 from bot.routines import (
     routine_pre_market,
@@ -211,6 +214,11 @@ def main():
     app.add_handler(CommandHandler("cagr",          cmd_cagr))
     app.add_handler(CommandHandler("privacy",       cmd_privacy))
     app.add_handler(CommandHandler("update_sigmas", cmd_update_sigmas))
+
+    # Register free-form chat handler (MessageHandler for non-command text messages)
+    # This MUST be added AFTER all CommandHandlers so commands take precedence.
+    # Filter: text messages that don't start with "/" (i.e., not commands)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, cmd_chat))
 
     setup_scheduler(app)
 

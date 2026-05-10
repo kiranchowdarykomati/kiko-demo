@@ -39,6 +39,7 @@ from bot.github_sync import (
     read_file, write_file, append_to_trade_log, update_compliance,
     read_json, write_json, load_trade_log
 )
+from bot.ai_chat import chat_with_gemini
 from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMIT_SIGMAS,
     SELL_LIMIT_SIGMAS, TIERS, TIER_NAMES, GOAL_AMOUNT,
@@ -183,6 +184,10 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "📚 *Research*\n"
         "/thesis NVDA — Why I own it\n"
         "/stock NVDA — Price + technicals\n\n"
+        "🤖 *AI Insights*\n"
+        "_Just type a question (no / needed)_\n"
+        "Ask me: 'Should I buy more NVDA?' or 'Is CRWD underweight?'\n"
+        "I'll analyze with full portfolio context.\n\n"
         "🔒 *Privacy*\n"
         "/privacy — Hide/show dollar amounts (demo mode)\n"
     )
@@ -1100,3 +1105,53 @@ async def cmd_update_sigmas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         await update.message.reply_text(f"❌ Error updating sigmas: {str(e)}", parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# Free-Form Chat (via MessageHandler, not CommandHandler)
+# ─────────────────────────────────────────────────────
+
+async def cmd_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handle free-form natural language messages with Gemini AI.
+    
+    Any message that doesn't start with "/" is routed here.
+    
+    Enriches user message with full portfolio context (holdings, signals, 
+    compliance, goal progress) and sends to Gemini for analysis.
+    
+    Returns:
+        Gemini's insight + analysis (recommendations only — no auto-execution).
+    """
+    user_message = update.message.text
+    
+    if not user_message or user_message.strip() == "":
+        return
+    
+    # Show typing indicator
+    await update.message.chat.send_action("typing")
+    
+    try:
+        # Get current portfolio state
+        holdings, total_stocks, total = get_portfolio_totals()
+        
+        # Call Gemini with context
+        response = await chat_with_gemini(
+            user_message,
+            holdings=holdings,
+            cash=CASH,
+            trade_log=TRADE_LOG
+        )
+        
+        # Split and send — Telegram caps messages at 4096 chars
+        chunks = [response[i:i+4000] for i in range(0, len(response), 4000)]
+        for chunk in chunks:
+            try:
+                await update.message.reply_text(chunk, parse_mode="Markdown")
+            except Exception:
+                await update.message.reply_text(chunk)
+        
+    except Exception as e:
+        await update.message.reply_text(
+            f"❌ Error: {str(e)}\n\n"
+            f"Try using `/portfolio`, `/holdings`, or `/signals` instead.",
+            parse_mode="Markdown"
+        )
