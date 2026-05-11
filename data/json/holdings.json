@@ -1,6 +1,6 @@
 {
-  "last_updated": "2026-05-04",
-  "cash": 18051.05,
+  "last_updated": "2026-05-11",
+  "cash": 19251.05,
   "positions": {
     "MSFT": {
       "shares": 51.083,
@@ -55,7 +55,7 @@
       "avg_cost": 194.9
     },
     "SIVR": {
-      "shares": 15.0,
+      "shares": 0.0,
       "avg_cost": 77.2
     },
     "EME": {
