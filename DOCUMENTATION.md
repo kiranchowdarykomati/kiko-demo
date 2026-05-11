@@ -471,6 +471,7 @@ flowchart LR
 | `TELEGRAM_CHAT_ID` | @userinfobot on Telegram |
 | `GITHUB_TOKEN` | GitHub → Settings → Developer Settings → Fine-grained tokens |
 | `GITHUB_REPO` | `kiranchowdarykomati/kiko-portfolio-assistant` |
+| `GEMINI_API_KEY` | aistudio.google.com |
 
 ---
 

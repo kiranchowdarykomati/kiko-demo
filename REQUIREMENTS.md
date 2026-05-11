@@ -389,11 +389,11 @@ EXIT:
 Interface:     Telegram Bot
 Language:      Python 3.10+
 AI Layer:      Gemini API (gemini-2.5-flash)
+               Package: google-generativeai==0.3.2
                Pay-as-you-go — ~$0/month at current usage
 Data:          yfinance (live prices + technicals)
 Memory:        GitHub private repo (.md files)
-Hosting:       Railway (free tier) OR
-               Hostinger VPS Mumbai (₹149/month)
+Hosting:       GCP VM (current) OR Railway (free tier)
 Scheduling:    APScheduler
 Trading:       Manual on Robinhood
                (bot advises, human executes)
@@ -623,6 +623,11 @@ Apr 26, 2026 — Free-form chat clarified
   - Confirmed Gemini free tier sufficient
   - Confirmed manual Robinhood execution
   - research.py module added to build list
+
+May 10, 2026 — google-generativeai added to requirements.txt
+  - Package was missing from requirements.txt causing import failure on GCP
+  - Fixed: google-generativeai==0.3.2 now listed explicitly
+  - GCP deployment: activate bot_env venv, then pip install -r requirements.txt
 
 May 10, 2026 — Gemini AI free-form chat shipped (ai_chat.py)
   - Implemented as ai_chat.py (not research.py)

@@ -23,13 +23,14 @@ config/
 └── settings.py          All constants, ticker lists, allocations, schedules
 
 bot/
-├── commands.py          All 13 Telegram /command handlers
+├── commands.py          All 16 Telegram /command handlers
 ├── routines.py          5 daily + 1 quarterly APScheduler routines
 ├── compliance.py        30-day trading restriction logic
 ├── prices.py            yfinance price fetching + technicals + limit alerts
 ├── signals.py           Buy/sell signal detection across all positions
 ├── calculations.py      CAGR, goal projections, allocation math
-└── github_sync.py       GitHub API: read/write .md files + JSON state
+├── github_sync.py       GitHub API: read/write .md files + JSON state
+└── ai_chat.py           Gemini AI free-form chat (context builder, history, safety filters)
 
 data/
 ├── 1_holdings.md        Current positions (on GitHub, synced via github_sync.py)
@@ -92,7 +93,7 @@ TELEGRAM_CHAT_ID        = os.getenv("TELEGRAM_CHAT_ID")
 GITHUB_TOKEN            = os.getenv("GITHUB_TOKEN")
 GITHUB_REPO             = os.getenv("GITHUB_REPO")   # "kiranchowdarykomati/kiko-portfolio-assistant"
 GITHUB_BRANCH           = "main"
-GEMINI_API_KEY          = os.getenv("GEMINI_API_KEY")  # Not used yet (V2 backlog)
+GEMINI_API_KEY          = os.getenv("GEMINI_API_KEY")  # Used by ai_chat.py (gemini-2.5-flash)
 
 # Portfolio constants
 GOAL_AMOUNT             = 1_000_000       # $1M target
@@ -185,11 +186,11 @@ Holdings state flow:
 ## 5. RECENT CHANGES
 
 ```
+fd2c99d  add google-generativeai to requirements for Gemini AI chat support on GCP
+20d4753  add Gemini AI free-form chat and update all documentation
 3f5cbfa  load TRADE_LOG from GitHub on startup to fix compliance persistence
 eccfdc3  add set_my_commands() for Telegram menu autocomplete
 9918b00  update README.md CAGR from 14.9% to tiered system
-e553e33  update CLAUDE.md and SYNC.md
-fe84187  register /holdings, clean up hide mode references
 ```
 
 ---
@@ -212,6 +213,7 @@ These features are fully implemented and functional:
 - `/thesis TICKER` — reads from 5_thesis.md on GitHub
 - `/cash` — current cash balance
 - Telegram autocomplete menu — `set_my_commands()` via `post_init` in `main.py`
+- Free-form chat — `ai_chat.py` answers any natural language question using Gemini `gemini-2.5-flash`; reads all 9 GitHub `.md` files for context; multi-turn history (20 turns), 5s rate limit, safety filters
 - TRADE_LOG persistence — `load_trade_log()` in `github_sync.py` parses `8_trade_log.md` at startup so compliance checks survive restarts
 - Compliance engine — 30-day bidirectional rule, ETF exemption
 - Signal detection — RSI + MA + allocation drift triggers
@@ -245,18 +247,10 @@ APScheduler==3.10.4
 yfinance==1.3.0
 PyGithub==2.1.1
 python-dotenv==1.0.0
+google-generativeai==0.3.2   ← Used by ai_chat.py for free-form Gemini chat
 requests==2.31.0
 pandas==2.3.3
 numpy==2.2.6
-
-# Also available (not currently used by KiKo but installed):
-google-generativeai==0.3.2   ← For future Gemini AI integration (V2 backlog)
-google-genai==1.65.0
-langchain-google-genai==4.2.1
-langgraph==1.0.10
-openai==1.14.0
-Flask==2.3.3
-fastapi==0.104.1
 ```
 
 Full `pip freeze` output (selected):

@@ -67,6 +67,7 @@ TELEGRAM_TOKEN=your_token_here
 TELEGRAM_CHAT_ID=your_chat_id_here
 GITHUB_TOKEN=your_github_pat_here
 GITHUB_REPO=yourusername/kiko
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
 3. Update `config/settings.py` if you need to
@@ -182,7 +183,8 @@ kiko/
 │   ├── compliance.py    ← 30-day rule checker
 │   ├── calculations.py  ← CAGR, allocations
 │   ├── signals.py       ← Buy/sell detection
-│   └── github_sync.py   ← Read/write .md files
+│   ├── github_sync.py   ← Read/write .md files
+│   └── ai_chat.py       ← Gemini AI free-form chat
 └── data/
     ├── 1_holdings.md
     ├── 2_allocations.md
