@@ -97,3 +97,6 @@ Positions held < 1 year = short-term (higher tax)
 Positions held > 1 year = long-term (lower tax)
 Compliance 30-day rule adds natural tax efficiency
 ```
+
+| 2026-05-11 | SELL | SIVR | 15.0 | $80.0 | $1,200.00 | Manual entry |
+| 2026-06-12 | BUY | MPLX | 2.88 | $54.45 | $156.82 | Manual entry |

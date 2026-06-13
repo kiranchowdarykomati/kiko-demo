@@ -1,6 +1,6 @@
 {
-  "last_updated": "2026-05-04",
-  "cash": 18051.05,
+  "last_updated": "2026-06-12",
+  "cash": 20649.57,
   "positions": {
     "MSFT": {
       "shares": 51.083,
@@ -27,7 +27,7 @@
       "avg_cost": 206.8
     },
     "MPLX": {
-      "shares": 147.955,
+      "shares": 150.835,
       "avg_cost": 39.78
     },
     "AMZN": {
@@ -55,7 +55,7 @@
       "avg_cost": 194.9
     },
     "SIVR": {
-      "shares": 15.0,
+      "shares": 0.0,
       "avg_cost": 77.2
     },
     "EME": {
