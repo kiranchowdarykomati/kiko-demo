@@ -39,7 +39,7 @@ def _now_et() -> datetime:
     """Return the current datetime in US Eastern time (ET/EDT auto-adjusted)."""
     return datetime.now(tz=_ET)
 
-from bot.prices import get_all_prices, get_day_change, check_limit_alerts
+from bot.prices import get_all_prices, get_all_ma50s, get_day_change, check_limit_alerts
 from bot.signals import scan_signals, format_signals_message
 from bot.calculations import goal_progress, calculate_allocations, calculate_gbm_limits
 from bot.compliance import get_all_restrictions
@@ -115,10 +115,10 @@ async def routine_pre_market():
         holdings, total_stocks, total = get_portfolio_totals()
         progress = goal_progress(total)
         restrictions = get_all_restrictions(TRADE_LOG)
-        prices = get_all_prices(
-            list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
-        )
-        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+        limit_tickers = list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
+        prices    = get_all_prices(limit_tickers)
+        ma50s     = get_all_ma50s(limit_tickers)
+        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
         limit_alerts = check_limit_alerts(prices, buy_limits, sell_limits)
 
         lines = [
@@ -176,8 +176,9 @@ async def routine_market_open():
     """
     try:
         tickers = [t for t, d in HOLDINGS.items() if d["shares"] > 0]
-        prices = get_all_prices(tickers)
-        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+        prices  = get_all_prices(tickers)
+        ma50s   = get_all_ma50s(tickers)
+        buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
 
         all_changes = _collect_day_changes(tickers)
         movers = [m for m in all_changes if abs(m["change_pct"]) >= 2.0]
@@ -332,7 +333,8 @@ async def routine_weekly():
     try:
         holdings, total_stocks, total = get_portfolio_totals()
         holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
-        buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+        ma50s = get_all_ma50s(list(holding_prices.keys()))
+        buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
         allocs = calculate_allocations(holdings, total)
         progress = goal_progress(total)
         signals = scan_signals(holdings, total)

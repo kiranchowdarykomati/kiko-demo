@@ -27,7 +27,7 @@ from datetime import datetime
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from bot.prices import get_all_prices, get_technicals, get_day_change, get_analyst_targets
+from bot.prices import get_all_prices, get_all_ma50s, get_technicals, get_day_change, get_analyst_targets
 from bot.signals import scan_signals, format_signals_message
 from bot.compliance import check_clearance, get_all_restrictions, get_unlock_date, is_etf
 from bot.calculations import (
@@ -219,7 +219,8 @@ async def cmd_portfolio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     holdings, total_stocks, total = get_portfolio_totals()
 
     holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
-    buy_limits, sell_limits = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+    ma50s = get_all_ma50s(list(holding_prices.keys()))
+    buy_limits, sell_limits = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
 
     # Pre-compute drift for all positions then sort by magnitude — biggest gaps first
     rows = []
@@ -372,7 +373,8 @@ async def cmd_rebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     allocs = calculate_allocations(holdings, total)
 
     holding_prices = {t: d["price"] for t, d in holdings.items() if d["price"] > 0}
-    buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+    ma50s = get_all_ma50s(list(holding_prices.keys()))
+    buy_limits, _ = calculate_gbm_limits(holding_prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
 
     restrictions = get_all_restrictions(TRADE_LOG)
     restricted_tickers = [r["ticker"] for r in restrictions]
@@ -672,7 +674,8 @@ async def cmd_limits(update: Update, context: ContextTypes.DEFAULT_TYPE):
     all_tickers = list(BUY_LIMIT_SIGMAS.keys()) + list(SELL_LIMIT_SIGMAS.keys())
     prices  = get_all_prices(all_tickers)
     analyst = get_analyst_targets(all_tickers)
-    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+    ma50s   = get_all_ma50s(all_tickers)
+    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
 
     lines = [
         "📋 *Limit Orders — GBM 51% / 6mo*\n",
@@ -755,7 +758,7 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tier = TIERS.get(ticker, "—")
     tier_name = TIER_NAMES.get(tier, "—")
     target = OPTIMAL_ALLOCATIONS.get(ticker, "—")
-    _buy_lims, _ = calculate_gbm_limits({ticker: tech["price"]}, BUY_LIMIT_SIGMAS, {})
+    _buy_lims, _ = calculate_gbm_limits({ticker: tech["price"]}, BUY_LIMIT_SIGMAS, {}, {ticker: tech["ma50"]})
     buy_limit = f"${_buy_lims[ticker]:,.2f}" if ticker in _buy_lims else "—"
 
     rsi_label = (

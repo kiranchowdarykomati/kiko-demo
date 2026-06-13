@@ -29,7 +29,7 @@ passed into check_limit_alerts() so GBM math runs exactly once per scan.
 """
 
 from datetime import datetime
-from bot.prices import get_technicals, get_all_prices, check_limit_alerts
+from bot.prices import get_technicals, get_all_prices, get_all_ma50s, check_limit_alerts
 
 # Scan timestamps are shown in ET so they align with market-hours context
 try:
@@ -74,9 +74,10 @@ def scan_signals(holdings: dict, total_value: float) -> dict:
     watch_signals = []
 
     prices = get_all_prices(list(holdings.keys()))
+    ma50s  = get_all_ma50s(list(holdings.keys()))
 
     # Compute limits once — both sell signal check and limit alerts use them
-    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS)
+    buy_limits, sell_limits = calculate_gbm_limits(prices, BUY_LIMIT_SIGMAS, SELL_LIMIT_SIGMAS, ma50s)
 
     for ticker, data in holdings.items():
         tech = get_technicals(ticker)

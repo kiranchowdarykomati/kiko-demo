@@ -121,6 +121,47 @@ def get_all_prices(tickers: list) -> dict:
     return prices
 
 
+def get_all_ma50s(tickers: list) -> dict:
+    """Fetch the 50-day simple moving average for a list of tickers in one round-trip.
+
+    Downloads 3 months of daily data (≈65 trading days) via a single bulk yfinance
+    call and computes MA50 from the closing prices.  Tickers with fewer than 50
+    valid trading days are omitted so callers can safely fall back to spot price.
+
+    Used as the anchor_prices argument to calculate_gbm_limits() so that GBM limits
+    track the medium-term trend rather than reacting to daily price noise.
+
+    Args:
+        tickers: List of ticker symbols.
+
+    Returns:
+        {ticker: ma50} — only tickers with sufficient data are included.
+    """
+    if not tickers:
+        return {}
+    try:
+        raw = yf.download(
+            tickers,
+            period="3mo",
+            group_by="ticker",
+            auto_adjust=True,
+            progress=False
+        )
+        ma50s = {}
+        for ticker in tickers:
+            try:
+                close = raw["Close"] if len(tickers) == 1 else raw[ticker]["Close"]
+                valid = close.dropna()
+                if len(valid) >= 50:
+                    ma50s[ticker] = round(float(valid.rolling(50).mean().iloc[-1]), 2)
+            except Exception:
+                pass
+        return ma50s
+    except Exception as e:
+        print(f"MA50 bulk fetch error: {e}")
+        return {}
+
+
 def get_technicals(ticker: str) -> dict:
     """Fetch technical indicators for a single ticker using 1 year of daily data.
 

@@ -23,38 +23,45 @@ from config.settings import (
 )
 
 
-def calculate_gbm_limits(prices: dict, buy_sigmas: dict, sell_sigmas: dict) -> tuple:
+def calculate_gbm_limits(prices: dict, buy_sigmas: dict, sell_sigmas: dict, anchor_prices: dict = None) -> tuple:
     """Compute GBM-based buy and sell limit prices from current market prices.
 
     Uses the Geometric Brownian Motion first-passage-time formula:
-        buy_limit  = price × exp(-GBM_Z × σ × √T)
-        sell_limit = price × exp(+GBM_Z × σ × √T)
+        buy_limit  = anchor × exp(-GBM_Z × σ × √T)
+        sell_limit = anchor × exp(+GBM_Z × σ × √T)
 
     GBM_Z and GBM_HORIZON are loaded from settings; they are calibrated so each
     limit has a 51% probability of being touched at least once in the next 6 months.
 
     Args:
-        prices:      {ticker: current_price} — live prices from get_all_prices().
-        buy_sigmas:  {ticker: annualized_vol} — tickers to generate buy limits for.
-        sell_sigmas: {ticker: annualized_vol} — tickers to generate sell limits for.
+        prices:        {ticker: current_price} — live prices from get_all_prices().
+                       Used to confirm the ticker is actively trading (price > 0).
+        buy_sigmas:    {ticker: annualized_vol} — tickers to generate buy limits for.
+        sell_sigmas:   {ticker: annualized_vol} — tickers to generate sell limits for.
+        anchor_prices: Optional {ticker: price} — smoothed prices (e.g. 50-day MA) to
+                       use as the GBM starting point instead of spot price. Falls back
+                       to spot price for any ticker not present in anchor_prices.
 
     Returns:
         (buy_limits, sell_limits) where each is {ticker: limit_price}.
-        A ticker is omitted if its price is missing or zero.
+        A ticker is omitted if its spot price is missing or zero.
     """
     sqrt_T = math.sqrt(GBM_HORIZON)
+    _anchors = anchor_prices or {}
 
     buy_limits = {}
     for ticker, sigma in buy_sigmas.items():
         price = prices.get(ticker, 0)
         if price > 0:
-            buy_limits[ticker] = round(price * math.exp(-GBM_Z * sigma * sqrt_T), 2)
+            anchor = _anchors.get(ticker) or price
+            buy_limits[ticker] = round(anchor * math.exp(-GBM_Z * sigma * sqrt_T), 2)
 
     sell_limits = {}
     for ticker, sigma in sell_sigmas.items():
         price = prices.get(ticker, 0)
         if price > 0:
-            sell_limits[ticker] = round(price * math.exp(GBM_Z * sigma * sqrt_T), 2)
+            anchor = _anchors.get(ticker) or price
+            sell_limits[ticker] = round(anchor * math.exp(GBM_Z * sigma * sqrt_T), 2)
 
     return buy_limits, sell_limits
 
