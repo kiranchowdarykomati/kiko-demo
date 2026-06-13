@@ -279,11 +279,33 @@ async def routine_end_of_day():
         lines.append("\n_GitHub sync: updating .md files..._")
         await send_message("\n".join(lines))
 
-        # Update holdings.md with latest prices
-        # (In production this would rebuild the full .md content)
+        # Rebuild holdings.md with current live prices
+        now_str = datetime.now().strftime("%b %d, %Y")
+        md_lines = [
+            f"# Holdings — {now_str}\n",
+            f"**Portfolio Total:** ${total:,.0f} | **Stocks:** ${total_stocks:,.0f} | **Cash:** ${CASH:,.0f}\n",
+            "| Ticker | Shares | Price | Value | Avg Cost | G/L% |",
+            "|--------|--------|-------|-------|----------|------|",
+        ]
+        for ticker, data in sorted(holdings.items(), key=lambda x: x[1]["value"], reverse=True):
+            if data["shares"] == 0:
+                continue
+            avg_cost = HOLDINGS.get(ticker, {}).get("avg_cost", 0)
+            price    = data["price"]
+            shares   = data["shares"]
+            val      = data["value"]
+            if avg_cost > 0 and price > 0:
+                gl_pct = ((price - avg_cost) / avg_cost) * 100
+                gl_str = f"{gl_pct:+.1f}%"
+            else:
+                gl_str = "—"
+            md_lines.append(
+                f"| {ticker} | {shares:.4f} | ${price:,.2f} | ${val:,.2f} | ${avg_cost:,.2f} | {gl_str} |"
+            )
+
         write_file(
             "holdings",
-            read_file("holdings"),
+            "\n".join(md_lines),
             f"EOD sync {datetime.now().strftime('%b %d %Y')}"
         )
 

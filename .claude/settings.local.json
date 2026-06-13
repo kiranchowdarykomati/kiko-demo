@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip freeze *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(python -c ' *)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" add config/settings.py)",
+      "Bash(git -C 'd:\\\\Python-Personal\\\\KiKo' commit -m ' *)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" push)",
+      "Bash(Get-ChildItem -Path \"d:\\\\Python-Personal\\\\KiKo\" -Recurse -Name)",
+      "Bash(Select-Object -First 50)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" status)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" diff)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" add bot/commands.py)",
+      "Bash(git -C \"d:\\\\Python-Personal\\\\KiKo\" add CLAUDE.md README.md REQUIREMENTS.md)",
+      "Bash(git pull *)",
+      "Bash(python -m pylint bot/calculations.py)",
+      "Bash(python -m py_compile bot/calculations.py)",
+      "Bash(python -c \"import ast; ast.parse\\(open\\('bot/calculations.py'\\).read\\(\\)\\); print\\('AST OK'\\)\")",
+      "Bash(python -c \"import ast; ast.parse\\(open\\('bot/calculations.py', encoding='utf-8'\\).read\\(\\)\\); print\\('AST OK'\\)\")",
+      "Bash(pip show *)",
+      "Bash(python -c \"from bot.ai_chat import chat_with_gemini, clear_chat_history; print\\('Import OK'\\)\")",
+      "WebSearch",
+      "Bash(gh pr *)",
+      "Bash(node $CLI *)",
+      "Bash(node *)"
+    ]
+  }
+}
