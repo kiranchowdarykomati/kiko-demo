@@ -1,12 +1,12 @@
 # CLAUDE.md
-# KiKo — Kiran Komati's Portfolio Assistant
+# KiKo — Portfolio Assistant (Demo)
 # Read this entire file before making ANY changes
 
 ---
 
 ## What Is This Project?
 
-KiKo is a personal Telegram portfolio management bot built for Kiran Komati.
+KiKo is a personal Telegram portfolio management bot. This repo ships with fictional demo data.
 
 **Goal:** Grow a portfolio to **$1,000,000 by December 31, 2035**
 **Target CAGR:** 18.0% (floor: 16.8%, stretch: 20.0%)
@@ -345,8 +345,8 @@ python update_sigmas.py     ← should print volatilities and update settings.py
 ## GitHub Repo
 
 ```
-Owner: kiranchowdarykomati
-Repo:  kiko-portfolio-assistant
+Owner: yourusername
+Repo:  kiko-demo
 Branch: main
 ```
 

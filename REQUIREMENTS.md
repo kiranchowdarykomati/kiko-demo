@@ -62,7 +62,7 @@ What this bot solves:
 ```
 Target:                $1,000,000
 Deadline:              December 31, 2035
-Current Value:         $147,862 (April 2026)
+Current Value:         $75,000 (demo data)
 Time Horizon:          9.67 years
 Required CAGR:         16.8%
 Monthly Contribution:  $1,500
@@ -615,7 +615,7 @@ Apr 24, 2026 — Initial requirements created
 
 Apr 30, 2026 — Required CAGR recalculated to 16.8%
   - Previous 14.9% had arithmetic error in 2035 projection row
-  - Recalculated from $147,862 with $84K remaining contributions
+  - Recalculated from demo baseline with remaining contributions
   - 16.8% CAGR reaches $1,006,514 by December 2035
 
 Apr 26, 2026 — Free-form chat clarified
@@ -674,7 +674,7 @@ May 10, 2026 — Gemini AI free-form chat shipped (ai_chat.py)
 ```
 ✅ Telegram bot token    → configured
 ✅ Telegram chat ID      → configured
-✅ GitHub repo           → kiranchowdarykomati/kiko-portfolio-assistant
+✅ GitHub repo           → yourusername/kiko-demo (or your own fork)
 ✅ GitHub PAT            → configured
 ✅ Gemini API key        → configured (aistudio.google.com)
 ```

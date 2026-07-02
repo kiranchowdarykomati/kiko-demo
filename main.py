@@ -1,7 +1,7 @@
 """
 main.py — KiKo Bot Entry Point
 ================================
-Kiran Komati's personal Telegram portfolio assistant.
+A personal Telegram portfolio assistant (demo edition).
 Goal: $1,000,000 by December 31, 2035 | Target CAGR: 18.0%
 
 STARTUP SEQUENCE:
@@ -228,7 +228,7 @@ def main():
 
     setup_scheduler(app)
 
-    logger.info("🚀 KiKo starting — Kiran Komati's Portfolio Assistant")
+    logger.info("🚀 KiKo starting — Portfolio Assistant (demo)")
     logger.info("Goal: $1,000,000 by Dec 31, 2035")
     logger.info("Required CAGR: 18.0% target | 16.8% floor | 20.0% stretch")
 

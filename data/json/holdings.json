@@ -1,70 +1,22 @@
 {
   "last_updated": "2026-07-01",
-  "cash": 22362.11,
+  "cash": 10000.00,
   "positions": {
-    "MSFT": {
-      "shares": 51.196,
-      "avg_cost": 257.58
-    },
-    "TSM": {
-      "shares": 50.075,
-      "avg_cost": 358.23
-    },
-    "VRT": {
-      "shares": 42.01,
-      "avg_cost": 236.35
-    },
-    "ASML": {
-      "shares": 7.034,
-      "avg_cost": 750.31
-    },
-    "MRVL": {
-      "shares": 57.021,
-      "avg_cost": 76.52
-    },
-    "GOOGL": {
-      "shares": 24.251,
-      "avg_cost": 206.8
-    },
-    "MPLX": {
-      "shares": 150.835,
-      "avg_cost": 39.78
-    },
-    "AMZN": {
-      "shares": 30.0,
-      "avg_cost": 206.5
-    },
-    "ISRG": {
-      "shares": 17.0,
-      "avg_cost": 486.7
-    },
-    "CVX": {
-      "shares": 32.303,
-      "avg_cost": 162.6
-    },
-    "BRK-B": {
-      "shares": 12.0,
-      "avg_cost": 492.0
-    },
-    "NVDA": {
-      "shares": 27.609,
-      "avg_cost": 181.13
-    },
-    "CRWD": {
-      "shares": 10.0,
-      "avg_cost": 194.9
-    },
-    "SIVR": {
-      "shares": 0.0,
-      "avg_cost": 77.2
-    },
-    "EME": {
-      "shares": 0.0,
-      "avg_cost": 0.0
-    },
-    "GLD": {
-      "shares": 0.0,
-      "avg_cost": 0.0
-    }
+    "MSFT": {"shares": 40.0, "avg_cost": 400.00},
+    "GOOGL": {"shares": 35.0, "avg_cost": 180.00},
+    "NVDA": {"shares": 25.0, "avg_cost": 200.00},
+    "AMZN": {"shares": 20.0, "avg_cost": 220.00},
+    "ASML": {"shares": 6.0, "avg_cost": 900.00},
+    "TSM": {"shares": 20.0, "avg_cost": 350.00},
+    "ISRG": {"shares": 8.0, "avg_cost": 500.00},
+    "VRT": {"shares": 12.0, "avg_cost": 300.00},
+    "CRWD": {"shares": 5.0, "avg_cost": 500.00},
+    "MRVL": {"shares": 25.0, "avg_cost": 80.00},
+    "CVX": {"shares": 15.0, "avg_cost": 160.00},
+    "BRK-B": {"shares": 6.0, "avg_cost": 500.00},
+    "MPLX": {"shares": 30.0, "avg_cost": 50.00},
+    "SIVR": {"shares": 0.0, "avg_cost": 0.00},
+    "EME": {"shares": 0.0, "avg_cost": 0.00},
+    "GLD": {"shares": 0.0, "avg_cost": 0.00}
   }
 }

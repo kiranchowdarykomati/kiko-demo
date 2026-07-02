@@ -29,7 +29,7 @@ A Telegram bot that:
 ## Step 2 — Create GitHub Repository
 
 1. Go to github.com → New Repository
-2. Name: `kiko`
+2. Name: `kiko-demo` (or fork this repo)
 3. Set to **Private** (important!)
 4. Initialize with README
 5. Create a Personal Access Token:

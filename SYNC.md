@@ -91,7 +91,7 @@ From `config/settings.py`:
 TELEGRAM_TOKEN          = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID        = os.getenv("TELEGRAM_CHAT_ID")
 GITHUB_TOKEN            = os.getenv("GITHUB_TOKEN")
-GITHUB_REPO             = os.getenv("GITHUB_REPO")   # "kiranchowdarykomati/kiko-portfolio-assistant"
+GITHUB_REPO             = os.getenv("GITHUB_REPO")   # "yourusername/kiko-demo"
 GITHUB_BRANCH           = "main"
 GEMINI_API_KEY          = os.getenv("GEMINI_API_KEY")  # Used by ai_chat.py (gemini-2.5-flash)
 

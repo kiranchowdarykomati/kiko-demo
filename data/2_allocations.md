@@ -1,8 +1,8 @@
 # 2_allocations.md
 # Portfolio Allocation — Current vs Target
 
-**Last Updated:** April 24, 2026
-**Total Portfolio:** $147,862
+**Last Updated:** July 01, 2026 (Demo Data)
+**Total Portfolio:** $75,000
 **Rebalancing Trigger:** 5% drift from target
 
 ---

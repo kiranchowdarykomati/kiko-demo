@@ -1,7 +1,9 @@
-# KiKo — $1M by 2035
+# KiKo — $1M by 2035 (Demo)
 
-**Owner:** Personal Investment Portfolio
-**Platform:** Robinhood
+> **Demo edition** — portfolio data in `data/` is fictional. Copy `.env.example` to `.env` and use your own Telegram bot, GitHub repo, and API keys. See `SETUP.md` for full instructions.
+
+**Owner:** Personal Investment Portfolio (customize for yourself)
+**Platform:** Any broker (manual trade logging)
 **Goal:** $1,000,000 by December 31, 2035
 **Required CAGR:** 18.0% target | 16.8% floor | 20.0% stretch
 

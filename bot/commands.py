@@ -23,7 +23,9 @@ PRICE EFFICIENCY:
 """
 
 import json
+import subprocess
 from datetime import datetime
+from pathlib import Path
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -53,20 +55,20 @@ from config.settings import (
 
 # Fallback defaults if GitHub not configured
 _DEFAULT_HOLDINGS = {
-    "MSFT":  {"shares": 51.083,  "avg_cost": 257.58},
-    "TSM":   {"shares": 50.075,  "avg_cost": 358.23},
-    "VRT":   {"shares": 42.010,  "avg_cost": 236.35},
-    "ASML":  {"shares": 7.034,   "avg_cost": 750.31},
-    "MRVL":  {"shares": 57.021,  "avg_cost": 76.52},
-    "GOOGL": {"shares": 24.251,  "avg_cost": 206.80},
-    "MPLX":  {"shares": 147.955, "avg_cost": 39.78},
-    "AMZN":  {"shares": 30.000,  "avg_cost": 206.50},
-    "ISRG":  {"shares": 17.000,  "avg_cost": 486.70},
-    "CVX":   {"shares": 32.303,  "avg_cost": 162.60},
-    "BRK-B": {"shares": 12.000,  "avg_cost": 492.00},
-    "NVDA":  {"shares": 27.609,  "avg_cost": 181.13},
-    "CRWD":  {"shares": 10.000,  "avg_cost": 194.90},
-    "SIVR":  {"shares": 15.000,  "avg_cost": 77.20},
+    "MSFT":  {"shares": 40.000,  "avg_cost": 400.00},
+    "GOOGL": {"shares": 35.000,  "avg_cost": 180.00},
+    "NVDA":  {"shares": 25.000,  "avg_cost": 200.00},
+    "AMZN":  {"shares": 20.000,  "avg_cost": 220.00},
+    "ASML":  {"shares": 6.000,   "avg_cost": 900.00},
+    "TSM":   {"shares": 20.000,  "avg_cost": 350.00},
+    "ISRG":  {"shares": 8.000,   "avg_cost": 500.00},
+    "VRT":   {"shares": 12.000,  "avg_cost": 300.00},
+    "CRWD":  {"shares": 5.000,   "avg_cost": 500.00},
+    "MRVL":  {"shares": 25.000,  "avg_cost": 80.00},
+    "CVX":   {"shares": 15.000,  "avg_cost": 160.00},
+    "BRK-B": {"shares": 6.000,   "avg_cost": 500.00},
+    "MPLX":  {"shares": 30.000,  "avg_cost": 50.00},
+    "SIVR":  {"shares": 0.000,   "avg_cost": 0.00},
     "EME":   {"shares": 0.000,   "avg_cost": 0.00},
     "GLD":   {"shares": 0.000,   "avg_cost": 0.00},
 }
@@ -74,7 +76,7 @@ _DEFAULT_HOLDINGS = {
 # Try to load from GitHub; fall back to defaults if GitHub fails or is not configured
 _state = read_json("holdings")
 HOLDINGS = _state.get("positions", _DEFAULT_HOLDINGS) if _state else _DEFAULT_HOLDINGS
-CASH = float(_state.get("cash", 17269.0)) if _state else 17269.0
+CASH = float(_state.get("cash", 10000.0)) if _state else 10000.0
 
 _tl = load_trade_log()
 TRADE_LOG = _tl if _tl is not None else []
@@ -155,6 +157,21 @@ def get_portfolio_totals():
 # /start
 # ─────────────────────────────────────────────────────
 
+def _get_build_id() -> str:
+    """Return short git commit hash for deploy verification."""
+    try:
+        root = Path(__file__).resolve().parent.parent
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=3, cwd=root,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    except Exception:
+        pass
+    return "unknown"
+
+
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Send the welcome message with a full command reference.
 
@@ -162,7 +179,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     msg = (
         "👋 *Hi, I'm KiKo!*\n"
-        "_Kiran Komati's personal portfolio assistant_\n"
+        "_Your personal portfolio assistant_\n"
         "_$1,000,000 by December 31, 2035_\n\n"
         "Available commands:\n\n"
         "📊 *Portfolio*\n"
@@ -191,7 +208,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Ask me: 'Should I buy more NVDA?' or 'Is CRWD underweight?'\n"
         "I'll analyze with full portfolio context.\n\n"
         "🔒 *Privacy*\n"
-        "/privacy — Hide/show dollar amounts (demo mode)\n"
+        "/privacy — Hide/show dollar amounts (demo mode)\n\n"
+        f"_Build: {_get_build_id()}_"
     )
     await update.message.reply_text(msg, parse_mode="Markdown")
 

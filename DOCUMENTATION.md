@@ -1,5 +1,5 @@
 # KiKo — Technical Documentation
-**Kiran Komati's Portfolio Assistant**
+**Portfolio Assistant (Demo)**
 Version 1.0 | April 2026
 
 ---
@@ -24,7 +24,7 @@ Version 1.0 | April 2026
 
 ## 1. Project Overview
 
-KiKo is a personal Telegram-based portfolio management bot designed to help Kiran Komati track and manage a $1,000,000 investment goal by December 31, 2035.
+KiKo is a personal Telegram-based portfolio management bot designed to help you track and manage a $1,000,000 investment goal by December 31, 2035. This demo repo includes fictional portfolio data.
 
 ### Goal Parameters
 
@@ -32,7 +32,7 @@ KiKo is a personal Telegram-based portfolio management bot designed to help Kira
 |-----------|-------|
 | Target | $1,000,000 |
 | Deadline | December 31, 2035 |
-| Starting Value | $147,862 (April 2026) |
+| Starting Value | $75,000 (demo, July 2026) |
 | Required CAGR | 18.0% target (floor 16.8%, stretch 20.0%) |
 | Monthly Contribution | $1,500 |
 | Contribution Period | January 2026 → December 2030 |
@@ -48,7 +48,7 @@ The previous approach using Gemini had three critical failures: no persistent me
 
 ```mermaid
 graph TB
-    User["👤 Kiran (You)"]
+    User["👤 You"]
     Telegram["📱 Telegram App"]
     KiKo["🤖 KiKo Bot Python"]
     GitHub["🗄️ GitHub Repo Memory Layer"]
@@ -439,7 +439,7 @@ Just type a question (no `/` prefix needed):
 ### Local Development
 
 ```bash
-git clone https://github.com/kiranchowdarykomati/kiko-portfolio-assistant.git
+git clone https://github.com/yourusername/kiko-demo.git
 cd kiko-portfolio-assistant
 pip install -r requirements.txt
 python main.py
@@ -470,7 +470,7 @@ flowchart LR
 | `TELEGRAM_TOKEN` | @BotFather on Telegram |
 | `TELEGRAM_CHAT_ID` | @userinfobot on Telegram |
 | `GITHUB_TOKEN` | GitHub → Settings → Developer Settings → Fine-grained tokens |
-| `GITHUB_REPO` | `kiranchowdarykomati/kiko-portfolio-assistant` |
+| `GITHUB_REPO` | `yourusername/kiko-demo` |
 | `GEMINI_API_KEY` | aistudio.google.com |
 
 ---
@@ -517,5 +517,5 @@ graph TD
 
 ---
 
-*KiKo — Kiran Komati's Portfolio Assistant*
+*KiKo — Portfolio Assistant (Demo)*
 *Built April 2026 | Goal: $1,000,000 by December 31, 2035*

@@ -2,7 +2,7 @@
 bot/github_sync.py — GitHub Data Layer
 ========================================
 Provides read/write access to the portfolio's Markdown and JSON data files
-stored in the GitHub repository (kiranchowdarykomati/kiko-portfolio-assistant).
+stored in the GitHub repository configured via GITHUB_REPO in .env.
 
 FILE LAYOUT IN THE REPO:
   data/1_holdings.md       — current positions table

@@ -15,7 +15,7 @@ sudo apt-get install -y python3.11 python3.11-venv python3.11-dev git
 sudo useradd -m -s /bin/bash kiko || echo "User kiko already exists"
 
 # Clone the repo
-sudo -u kiko git clone https://github.com/kiranchowdarykomati/kiko-portfolio-assistant.git /home/kiko/kiko
+sudo -u kiko git clone https://github.com/YOUR_USERNAME/kiko-demo.git /home/kiko/kiko
 
 # Create virtualenv and install dependencies
 sudo -u kiko python3.11 -m venv /home/kiko/kiko/venv
