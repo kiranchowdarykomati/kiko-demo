@@ -55,28 +55,28 @@ from config.settings import (
 
 # Fallback defaults if GitHub not configured
 _DEFAULT_HOLDINGS = {
-    "MSFT":  {"shares": 40.000,  "avg_cost": 400.00},
-    "GOOGL": {"shares": 35.000,  "avg_cost": 180.00},
-    "NVDA":  {"shares": 25.000,  "avg_cost": 200.00},
-    "AMZN":  {"shares": 20.000,  "avg_cost": 220.00},
-    "ASML":  {"shares": 6.000,   "avg_cost": 900.00},
-    "TSM":   {"shares": 20.000,  "avg_cost": 350.00},
-    "ISRG":  {"shares": 8.000,   "avg_cost": 500.00},
-    "VRT":   {"shares": 12.000,  "avg_cost": 300.00},
-    "CRWD":  {"shares": 5.000,   "avg_cost": 500.00},
-    "MRVL":  {"shares": 25.000,  "avg_cost": 80.00},
-    "CVX":   {"shares": 15.000,  "avg_cost": 160.00},
-    "BRK-B": {"shares": 6.000,   "avg_cost": 500.00},
-    "MPLX":  {"shares": 30.000,  "avg_cost": 50.00},
+    "MSFT":  {"shares": 9.000,   "avg_cost": 400.00},
+    "GOOGL": {"shares": 11.000,  "avg_cost": 180.00},
+    "NVDA":  {"shares": 5.000,   "avg_cost": 200.00},
+    "AMZN":  {"shares": 4.000,   "avg_cost": 220.00},
+    "TSM":   {"shares": 4.000,   "avg_cost": 350.00},
+    "ASML":  {"shares": 1.000,   "avg_cost": 900.00},
+    "VRT":   {"shares": 2.000,   "avg_cost": 300.00},
+    "CRWD":  {"shares": 1.000,   "avg_cost": 500.00},
+    "MRVL":  {"shares": 10.000,  "avg_cost": 80.00},
+    "CVX":   {"shares": 4.000,   "avg_cost": 160.00},
+    "BRK-B": {"shares": 1.000,   "avg_cost": 500.00},
+    "MPLX":  {"shares": 12.000,  "avg_cost": 50.00},
     "SIVR":  {"shares": 0.000,   "avg_cost": 0.00},
     "EME":   {"shares": 0.000,   "avg_cost": 0.00},
     "GLD":   {"shares": 0.000,   "avg_cost": 0.00},
+    "ISRG":  {"shares": 0.000,   "avg_cost": 0.00},
 }
 
 # Try to load from GitHub; fall back to defaults if GitHub fails or is not configured
 _state = read_json("holdings")
 HOLDINGS = _state.get("positions", _DEFAULT_HOLDINGS) if _state else _DEFAULT_HOLDINGS
-CASH = float(_state.get("cash", 10000.0)) if _state else 10000.0
+CASH = float(_state.get("cash", 2000.0)) if _state else 2000.0
 
 _tl = load_trade_log()
 TRADE_LOG = _tl if _tl is not None else []

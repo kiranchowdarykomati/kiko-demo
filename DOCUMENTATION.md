@@ -32,7 +32,7 @@ KiKo is a personal Telegram-based portfolio management bot designed to help you 
 |-----------|-------|
 | Target | $1,000,000 |
 | Deadline | December 31, 2035 |
-| Starting Value | $75,000 (demo, July 2026) |
+| Starting Value | $16,000 (demo, July 2026) |
 | Required CAGR | 18.0% target (floor 16.8%, stretch 20.0%) |
 | Monthly Contribution | $1,500 |
 | Contribution Period | January 2026 → December 2030 |

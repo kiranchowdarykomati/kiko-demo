@@ -2,7 +2,7 @@
 # Portfolio Allocation — Current vs Target
 
 **Last Updated:** July 01, 2026 (Demo Data)
-**Total Portfolio:** $75,000
+**Total Portfolio:** $16,000
 **Rebalancing Trigger:** 5% drift from target
 
 ---

@@ -1,22 +1,22 @@
 {
   "last_updated": "2026-07-01",
-  "cash": 10000.00,
+  "cash": 2000.00,
   "positions": {
-    "MSFT": {"shares": 40.0, "avg_cost": 400.00},
-    "GOOGL": {"shares": 35.0, "avg_cost": 180.00},
-    "NVDA": {"shares": 25.0, "avg_cost": 200.00},
-    "AMZN": {"shares": 20.0, "avg_cost": 220.00},
-    "ASML": {"shares": 6.0, "avg_cost": 900.00},
-    "TSM": {"shares": 20.0, "avg_cost": 350.00},
-    "ISRG": {"shares": 8.0, "avg_cost": 500.00},
-    "VRT": {"shares": 12.0, "avg_cost": 300.00},
-    "CRWD": {"shares": 5.0, "avg_cost": 500.00},
-    "MRVL": {"shares": 25.0, "avg_cost": 80.00},
-    "CVX": {"shares": 15.0, "avg_cost": 160.00},
-    "BRK-B": {"shares": 6.0, "avg_cost": 500.00},
-    "MPLX": {"shares": 30.0, "avg_cost": 50.00},
+    "MSFT": {"shares": 9.0, "avg_cost": 400.00},
+    "GOOGL": {"shares": 11.0, "avg_cost": 180.00},
+    "NVDA": {"shares": 5.0, "avg_cost": 200.00},
+    "AMZN": {"shares": 4.0, "avg_cost": 220.00},
+    "TSM": {"shares": 4.0, "avg_cost": 350.00},
+    "ASML": {"shares": 1.0, "avg_cost": 900.00},
+    "VRT": {"shares": 2.0, "avg_cost": 300.00},
+    "CRWD": {"shares": 1.0, "avg_cost": 500.00},
+    "MRVL": {"shares": 10.0, "avg_cost": 80.00},
+    "CVX": {"shares": 4.0, "avg_cost": 160.00},
+    "BRK-B": {"shares": 1.0, "avg_cost": 500.00},
+    "MPLX": {"shares": 12.0, "avg_cost": 50.00},
     "SIVR": {"shares": 0.0, "avg_cost": 0.00},
     "EME": {"shares": 0.0, "avg_cost": 0.00},
-    "GLD": {"shares": 0.0, "avg_cost": 0.00}
+    "GLD": {"shares": 0.0, "avg_cost": 0.00},
+    "ISRG": {"shares": 0.0, "avg_cost": 0.00}
   }
 }

@@ -32,11 +32,11 @@ Required CAGR: 18.0%
 
 ```
 Date:              July 01, 2026
-Total Portfolio:   $75,000
-  Stocks:          $65,000
-  Cash:            $10,000
+Total Portfolio:   $16,000
+  Stocks:          $14,000
+  Cash:            $2,000
 Contributions YTD: $6,000
-Progress to $1M:   7.5%
+Progress to $1M:   1.6%
 ```
 
 *Fictional demo values — customize in config/settings.py and your own data files.*

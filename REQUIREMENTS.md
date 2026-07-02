@@ -62,7 +62,7 @@ What this bot solves:
 ```
 Target:                $1,000,000
 Deadline:              December 31, 2035
-Current Value:         $75,000 (demo data)
+Current Value:         $16,000 (demo data)
 Time Horizon:          9.67 years
 Required CAGR:         16.8%
 Monthly Contribution:  $1,500
