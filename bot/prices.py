@@ -368,6 +368,56 @@ def get_day_change(ticker: str) -> dict:
         return {"change": 0, "change_pct": 0, "error": str(e)}
 
 
+def get_precious_metals_snapshot() -> dict:
+    """Fetch gold/silver spot proxies and overnight moves for macro news context.
+
+    Uses COMEX futures (GC=F, SI=F) as spot proxies and GLD/SLV ETFs for
+    fund-flow context.  Day-change is measured from the prior session close.
+
+    Returns:
+        {
+            "gold_spot":    {"label": str, "price": float, "change_pct": float, "emoji": str},
+            "silver_spot":  {...},
+            "gld":          {...},
+            "slv":          {...},
+            "formatted":    str  — multi-line summary for prompt injection
+        }
+    """
+    labels = {
+        "GC=F": "Gold (GC=F)",
+        "SI=F": "Silver (SI=F)",
+        "GLD":  "GLD ETF",
+        "SLV":  "SLV ETF",
+    }
+    keys = ["gold_spot", "silver_spot", "gld", "slv"]
+    tickers = ["GC=F", "SI=F", "GLD", "SLV"]
+
+    result = {}
+    lines = []
+    for key, ticker in zip(keys, tickers):
+        chg = get_day_change(ticker)
+        price = chg.get("price", 0)
+        change_pct = chg.get("change_pct", 0)
+        emoji = chg.get("emoji", "")
+        entry = {
+            "label": labels[ticker],
+            "price": price,
+            "change": chg.get("change", 0),
+            "change_pct": change_pct,
+            "emoji": emoji,
+        }
+        result[key] = entry
+        if price > 0:
+            lines.append(
+                f"{entry['label']}: ${price:,.2f} ({change_pct:+.2f}% overnight) {emoji}"
+            )
+        else:
+            lines.append(f"{entry['label']}: unavailable")
+
+    result["formatted"] = "\n".join(lines)
+    return result
+
+
 def calculate_historical_volatility(ticker: str, period: str = "2y") -> float:
     """Calculate annualized historical volatility for a single ticker.
 

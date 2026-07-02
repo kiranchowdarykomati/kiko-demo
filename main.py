@@ -53,6 +53,8 @@ from bot.commands import (
     cmd_cagr,
     cmd_privacy,
     cmd_update_sigmas,
+    cmd_news,
+    cmd_sentiment,
     cmd_chat,
 )
 from bot.routines import (
@@ -184,6 +186,8 @@ async def set_commands(app):
         BotCommand("signals",    "Buy/sell signal scan across all positions"),
         BotCommand("cagr",       "CAGR tracking + required rate to hit $1M"),
         BotCommand("privacy",    "Hide/show dollar amounts for demo mode"),
+        BotCommand("news",       "48h macro news + gold/silver + AI cake"),
+        BotCommand("sentiment",  "X sentiment via Grok (48h)"),
     ])
 
 
@@ -214,6 +218,8 @@ def main():
     app.add_handler(CommandHandler("cagr",          cmd_cagr))
     app.add_handler(CommandHandler("privacy",       cmd_privacy))
     app.add_handler(CommandHandler("update_sigmas", cmd_update_sigmas))
+    app.add_handler(CommandHandler("news",          cmd_news))
+    app.add_handler(CommandHandler("sentiment",     cmd_sentiment))
 
     # Register free-form chat handler (MessageHandler for non-command text messages)
     # This MUST be added AFTER all CommandHandlers so commands take precedence.

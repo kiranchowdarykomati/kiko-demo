@@ -39,7 +39,7 @@ from bot.github_sync import (
     read_file, write_file, append_to_trade_log, update_compliance,
     read_json, write_json, load_trade_log
 )
-from bot.ai_chat import chat_with_gemini
+from bot.ai_chat import chat_with_gemini, fetch_financial_news, fetch_x_sentiment
 from config.settings import (
     OWNED_TICKERS, OPTIMAL_ALLOCATIONS, BUY_LIMIT_SIGMAS,
     SELL_LIMIT_SIGMAS, TIERS, TIER_NAMES, GOAL_AMOUNT,
@@ -185,6 +185,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/thesis NVDA — Why I own it\n"
         "/stock NVDA — Price + technicals\n\n"
         "🤖 *AI Insights*\n"
+        "/news — Macro news brief (48h, gold/silver + AI cake)\n"
+        "/sentiment — X sentiment via Grok (optional: /sentiment NVDA)\n"
         "_Just type a question (no / needed)_\n"
         "Ask me: 'Should I buy more NVDA?' or 'Is CRWD underweight?'\n"
         "I'll analyze with full portfolio context.\n\n"
@@ -1108,6 +1110,82 @@ async def cmd_update_sigmas(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         await update.message.reply_text(f"❌ Error updating sigmas: {str(e)}", parse_mode="Markdown")
+
+# ─────────────────────────────────────────────────────
+# /news — Macro news brief (Google Search grounding)
+# ─────────────────────────────────────────────────────
+
+async def cmd_news(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Generate a 48-hour macro news brief with gold/silver levels and AI cake analysis.
+
+    Uses Gemini with Google Search grounding for real-time events.  Takes 30-60s.
+    Rate-limited to one call per 2 minutes.
+    """
+    await update.message.chat.send_action("typing")
+    await update.message.reply_text(
+        "📰 Pulling last 48h macro news + live gold/silver levels…\n"
+        "_This takes 30–60 seconds._",
+        parse_mode="Markdown",
+    )
+
+    try:
+        holdings, _, _ = get_portfolio_totals()
+        response = fetch_financial_news(holdings=holdings, cash=CASH)
+
+        chunks = [response[i:i + 4000] for i in range(0, len(response), 4000)]
+        for chunk in chunks:
+            try:
+                await update.message.reply_text(chunk, parse_mode="Markdown")
+            except Exception:
+                await update.message.reply_text(chunk)
+
+    except Exception as e:
+        await update.message.reply_text(
+            f"❌ Error: {str(e)}\n\nTry /news again in a moment.",
+            parse_mode="Markdown",
+        )
+
+
+# ─────────────────────────────────────────────────────
+# /sentiment — X (Twitter) sentiment scan
+# ─────────────────────────────────────────────────────
+
+async def cmd_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Scan X/Twitter sentiment for portfolio holdings or a single ticker.
+
+    Usage:
+        /sentiment          — all holdings + macro themes
+        /sentiment NVDA     — single ticker focus
+
+    Uses Grok native x_search to read real X posts from the last 48h.
+    """
+    ticker = context.args[0].upper() if context.args else None
+    focus = f" for *{ticker}*" if ticker else ""
+
+    await update.message.chat.send_action("typing")
+    await update.message.reply_text(
+        f"𝕏 Scanning X sentiment{focus} (last 48h)…\n"
+        "_This takes 30–60 seconds._",
+        parse_mode="Markdown",
+    )
+
+    try:
+        holdings, _, _ = get_portfolio_totals()
+        response = fetch_x_sentiment(holdings=holdings, cash=CASH, ticker=ticker)
+
+        chunks = [response[i:i + 4000] for i in range(0, len(response), 4000)]
+        for chunk in chunks:
+            try:
+                await update.message.reply_text(chunk, parse_mode="Markdown")
+            except Exception:
+                await update.message.reply_text(chunk)
+
+    except Exception as e:
+        await update.message.reply_text(
+            f"❌ Error: {str(e)}\n\nTry /sentiment again in a moment.",
+            parse_mode="Markdown",
+        )
+
 
 # ─────────────────────────────────────────────────────
 # Free-Form Chat (via MessageHandler, not CommandHandler)

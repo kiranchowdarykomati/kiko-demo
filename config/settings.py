@@ -25,7 +25,8 @@ GITHUB_TOKEN  = os.getenv("GITHUB_TOKEN", "")
 GITHUB_REPO   = os.getenv("GITHUB_REPO", "")   # format: "username/repo"
 GITHUB_BRANCH = "main"
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")  # reserved for future AI integration
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")  # free-form chat + /news
+XAI_API_KEY    = os.getenv("XAI_API_KEY", "")     # /sentiment only (Grok x_search)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # INVESTMENT GOAL — $1,000,000 by December 31, 2035
@@ -220,3 +221,9 @@ MAX_CHAT_HISTORY         = 20   # Keep last N conversation turns in memory
 CHAT_HISTORY_TRIM_SIZE   = 15   # Trim to this size if history exceeds MAX
 CHAT_RATE_LIMIT_SECONDS  = 5    # Minimum seconds between chat messages (spam prevention)
 CHAT_RESPONSE_TIMEOUT    = 30   # Gemini API call timeout in seconds
+
+# /news and /sentiment — Google Search grounding (costlier than free-form chat)
+NEWS_RATE_LIMIT_SECONDS       = 120  # Minimum seconds between /news calls
+NEWS_RESPONSE_TIMEOUT         = 90   # Gemini + search grounding timeout in seconds
+SENTIMENT_RATE_LIMIT_SECONDS  = 120  # Minimum seconds between /sentiment calls
+GROK_SENTIMENT_MODEL          = "grok-4.3"  # native X search tool
