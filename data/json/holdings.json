@@ -1,9 +1,9 @@
 {
-  "last_updated": "2026-06-12",
-  "cash": 20649.57,
+  "last_updated": "2026-07-01",
+  "cash": 22362.11,
   "positions": {
     "MSFT": {
-      "shares": 51.083,
+      "shares": 51.196,
       "avg_cost": 257.58
     },
     "TSM": {

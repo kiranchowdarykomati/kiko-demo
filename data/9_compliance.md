@@ -67,6 +67,7 @@ When you execute a trade, add row:
 ---
 
 ## Restriction History
+| MSFT | BUY | 2026-06-15 | 2026-07-15 | ⏳ Active |
 | MPLX | BUY | 2026-06-12 | 2026-07-12 | ⏳ Active |
 
 | Ticker | Action | Trade Date | Restriction Lifted | Status |

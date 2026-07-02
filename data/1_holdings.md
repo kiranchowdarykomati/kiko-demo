@@ -1,73 +1,19 @@
-# 1_holdings.md
-# Current Portfolio Holdings
+# Holdings — Jul 01, 2026
 
-**Last Updated:** April 24, 2026
-**Total Stock Value:** $130,593
-**Cash:** $17,269
-**Total Portfolio Value:** $147,862
+**Portfolio Total:** $161,669 | **Stocks:** $139,307 | **Cash:** $20,650
 
----
-
-## Stock Positions
-
-| # | Ticker | Shares | Last Price | Value | % Portfolio |
-|---|--------|--------|-----------|-------|-------------|
-| 1 | MSFT | 51.08 | $424.00 | $21,653 | 16.6% |
-| 2 | TSM | 50.07 | $403.46 | $20,200 | 15.5% |
-| 3 | VRT | 42.01 | $324.00 | $13,609 | 10.4% |
-| 4 | ASML | 7.03 | $1,458.00 | $10,250 | 7.8% |
-| 5 | MRVL | 57.00 | $163.06 | $9,294 | 7.1% |
-| 6 | GOOGL | 24.25 | $343.59 | $8,332 | 6.4% |
-| 7 | MPLX | 147.95 | $55.42 | $8,200 | 6.3% |
-| 8 | ISRG | 17.00 | $482.70 | $8,206 | 6.3% |
-| 9 | AMZN | 30.00 | $264.22 | $7,927 | 6.1% |
-| 10 | CVX | 32.30 | $184.97 | $5,975 | 4.6% |
-| 11 | BRK.B | 12.00 | $470.95 | $5,651 | 4.3% |
-| 12 | NVDA | 27.61 | $208.07 | $5,745 | 4.4% |
-| 13 | CRWD | 10.00 | $446.55 | $4,466 | 3.4% |
-| 14 | SIVR | 15.00 | $72.26 | $1,084 | 0.8% |
-| 15 | EME | 0.00 | $805.80 | $0 | 0.0% |
-| 16 | GLD | 0.00 | $431.00 | $0 | 0.0% |
-
----
-
-## Cash Position
-
-| Type | Amount |
-|------|--------|
-| Total Cash | $17,269 |
-| Pending Orders | -$4,053 |
-| Available Buying Power | $13,216 |
-
----
-
-## Portfolio Summary
-
-| Metric | Value |
-|--------|-------|
-| Total Stocks Value | $130,593 |
-| Total Cash | $17,269 |
-| **Total Portfolio** | **$147,862** |
-| Number of Positions | 14 active (15 max) |
-| Largest Position | MSFT (16.6%) |
-| Smallest Position | SIVR (0.8%) — EXIT |
-
----
-
-## Tier Breakdown
-
-| Tier | Stocks | Value | % Portfolio |
-|------|--------|-------|-------------|
-| Tier 1 — Core | MSFT, TSM, ASML, GOOGL | $60,435 | 46.3% |
-| Tier 2 — Core Stretched | NVDA | $5,745 | 4.4% |
-| Tier 3 — Growth | VRT, MRVL, ISRG, AMZN, CRWD, EME | $43,234 | 33.1% |
-| Tier 4 — Defensive/Hedge | CVX, BRK.B, MPLX, GLD, SIVR | $20,910 | 16.0% |
-| Cash | — | $17,269 | — |
-
----
-
-## Notes
-- EME: Pending limit order at $695 (watching for entry)
-- SIVR: Marked for exit — too small to matter at 0.8%
-- GLD: Planned new position — buy limit set at $422
-- TSM: Planned partial trim — sell limit at $388-400
+| Ticker | Shares | Price | Value | Avg Cost | G/L% |
+|--------|--------|-------|-------|----------|------|
+| TSM | 50.0750 | $444.36 | $22,251.33 | $358.23 | +24.0% |
+| MSFT | 51.1960 | $384.28 | $19,673.60 | $257.58 | +49.2% |
+| MRVL | 57.0210 | $272.05 | $15,512.56 | $76.52 | +255.5% |
+| VRT | 42.0100 | $311.58 | $13,089.48 | $236.35 | +31.8% |
+| ASML | 7.0340 | $1,843.04 | $12,963.94 | $750.31 | +145.6% |
+| GOOGL | 24.2510 | $361.21 | $8,759.70 | $206.80 | +74.7% |
+| MPLX | 150.8350 | $55.89 | $8,430.17 | $39.78 | +40.5% |
+| CRWD | 10.0000 | $772.74 | $7,727.40 | $194.90 | +296.5% |
+| AMZN | 30.0000 | $241.70 | $7,251.00 | $206.50 | +17.0% |
+| ISRG | 17.0000 | $402.38 | $6,840.46 | $486.70 | -17.3% |
+| BRK-B | 12.0000 | $499.99 | $5,999.88 | $492.00 | +1.6% |
+| NVDA | 27.6090 | $197.58 | $5,454.99 | $181.13 | +9.1% |
+| CVX | 32.3030 | $165.70 | $5,352.61 | $162.60 | +1.9% |
